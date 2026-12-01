@@ -22,5 +22,5 @@ jobs:
       - name: Compile editor
         shell: cmd
         run: |
-          call "%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" PushBoxEditor Win64 Development -Project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -WaitMutex
+          call "%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" PushBoxEditor Win64 Development -Project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -WaitMutex -NoHotReloadFromIDE
           exit /b %ERRORLEVEL%
