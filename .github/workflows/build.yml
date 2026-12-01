@@ -20,9 +20,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Compile editor
-        shell: powershell
+        shell: cmd
         run: |
-          $project = (Resolve-Path 'Demo/PushBox/PushBox.uproject').Path
-          $build = Join-Path $env:UE_ROOT 'Engine/Build/BatchFiles/Build.bat'
-          & $build PushBoxEditor Win64 Development "-Project=$project" -WaitMutex
-          exit $LASTEXITCODE
+          call "%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" PushBoxEditor Win64 Development -Project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -WaitMutex
+          exit /b %ERRORLEVEL%
