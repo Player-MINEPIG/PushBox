@@ -1,0 +1,28 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "{7A7691A3-4715-C10F-84EB-D7A2F1157052}",
+	"Category": "",
+	"Description": "",
+	"Modules": [
+		{
+			"Name": "PushBox",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "UnrealAgentLink",
+			"Enabled": true,
+			"Optional": true,
+			"TargetAllowList": ["Editor"]
+		},
+		{
+			"Name": "ModelingToolsEditorMode",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		}
+	]
+}
