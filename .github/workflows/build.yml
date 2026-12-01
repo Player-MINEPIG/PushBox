@@ -1,0 +1,26 @@
+name: Unreal Engine build
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: PushBoxEditor Win64 Development
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, X64, ue-5.5.4]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compile editor
+        shell: cmd
+        run: |
+          call "%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" PushBoxEditor Win64 Development -Project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -WaitMutex
+          exit /b %ERRORLEVEL%
