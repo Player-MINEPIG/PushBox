@@ -1,0 +1,501 @@
+#include "UI/PBHUD.h"
+#include "Boards/PBBoards.h"
+#include "Player/PBBox.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "UObject/ConstructorHelpers.h"
+#include "UI/Archive/PBArchivePreview.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Game/PBAudio.h"
+#include "Game/PBGameMode.h"
+
+namespace
+{
+    constexpr int32 FloorsPerPage=5;
+    const FLinearColor Glass(.003,.009,.019,.95), Edge(.067,.19,.25), Cyan(.22,.90,.91), Muted(.52,.67,.71);
+}
+
+APBHUD::APBHUD()
+{
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Top(TEXT("/Game/PushBox/Interface/T_ScrollTop"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Bottom(TEXT("/Game/PushBox/Interface/T_ScrollBottom"));
+    RailTop=Top.Object;
+    RailBottom=Bottom.Object;
+}
+
+void APBHUD::Rect(float X,float Y,float W,float H,FLinearColor Color)
+{
+    DrawRect(Color,X*Scale,Y*Scale,W*Scale,H*Scale);
+}
+void APBHUD::Line(FVector2D A,FVector2D B,FLinearColor Color,float Thickness)
+{
+    DrawLine(A.X*Scale,A.Y*Scale,B.X*Scale,B.Y*Scale,Color,Thickness*Scale);
+}
+void APBHUD::Button(float X,float Y,float W,float H,const FString& Text,EAction Action,int32 Value,bool Active)
+{
+    Panel(X,Y,W,H,Active ? Cyan : Edge);
+    Label(Text,X+W*.5f,Y+H*.5f,.9,Active ? Cyan : FLinearColor::White,true);
+    Hit(X,Y,W,H,Action,Value,true);
+}
+void APBHUD::Sprite(UTexture* Texture,float X,float Y,float Size)
+{
+    if (Texture) DrawTexture(Texture,X*Scale,Y*Scale,Size*Scale,Size*Scale,0,0,1,1);
+}
+
+void APBHUD::Arrow(FVector2D Start,FVector2D End,FLinearColor Color)
+{
+    const FVector2D Along=(End-Start).GetSafeNormal();
+    const FVector2D Side(-Along.Y,Along.X);
+    Line(Start,End,Color,2);
+    Line(End,End-Along*7+Side*4,Color,2);
+    Line(End,End-Along*7-Side*4,Color,2);
+}
+
+void APBHUD::Compass(const APBBox& Box,float X,float Y)
+{
+    const FRotator View(-40.,Box.CameraYaw(),0.);
+    const FVector Right=View.RotateVector(FVector::RightVector);
+    const FVector Up=View.RotateVector(FVector::UpVector);
+    const FVector2D Center(X,Y);
+    static const TCHAR* Names[]={TEXT("东"),TEXT("西"),TEXT("北"),TEXT("南")};
+    for (int32 I=0;I<4;++I)
+    {
+        const FVector Axis=APBBox::Normal(I);
+        const FVector2D Dir=FVector2D(Axis.Dot(Right),-Axis.Dot(Up)).GetSafeNormal();
+        const FLinearColor Tint=I==2 ? Cyan : FLinearColor(.76,.86,.91);
+        Arrow(Center+Dir*6,Center+Dir*29,Tint);
+        const FVector2D Pos=Center+Dir*43;
+        Label(Names[I],Pos.X,Pos.Y,.94,Tint,true);
+    }
+    Rect(X-2,Y-2,4,4,Cyan);
+}
+
+void APBHUD::HiddenModules(const APBBox& Box)
+{
+    FVector Eye;
+    FRotator View;
+    GetOwningPlayerController()->GetPlayerViewPoint(Eye,View);
+    auto Screen=[this](FVector P)
+    {
+        const FVector Pixel=Project(P);
+        return FVector2D(Pixel.X,Pixel.Y)/Scale;
+    };
+    const FVector Origin=Box.GetActorLocation();
+    const FVector2D Center=Screen(Origin);
+    FVector2D Corners[8];
+    for (int32 Corner=0;Corner<8;++Corner)
+    {
+        FVector Point=Origin;
+        for (int32 Axis=0;Axis<3;++Axis)
+            Point+=Box.FaceNormal(2*Axis)*((Corner&(1<<Axis)) ? 45. : -45.);
+        Corners[Corner]=Screen(Point);
+    }
+    for (int32 Face=0;Face<6;++Face)
+    {
+        const int32 Item=Box.Inventory()->OnFace(Face);
+        if (Item==INDEX_NONE) continue;
+        const FVector Normal=Box.FaceNormal(Face);
+        const FVector Mount=Origin+45.*Normal;
+        if (Normal.Dot(Eye-Mount)>0.) continue;
+
+        // Extend past the projected silhouette so the badge stays clear of the box.
+        const FVector2D Anchor=Screen(Mount);
+        FVector2D Dir=(Anchor-Center).GetSafeNormal();
+        if (Dir.IsNearlyZero()) Dir=FVector2D(0,1);
+        double EdgeDistance=0.;
+        for (const FVector2D& Corner:Corners)
+            EdgeDistance=FMath::Max(EdgeDistance,FVector2D::DotProduct(Corner-Anchor,Dir));
+        const UPBModule* Spec=Box.Inventory()->Items()[Item].Spec();
+        const FLinearColor Tint=Spec->Style().Color;
+        const double Length=EdgeDistance+20.;
+        for (double D=0.;D<Length;D+=8.)
+        {
+            const FVector2D A=Anchor+Dir*D;
+            const FVector2D B=Anchor+Dir*FMath::Min(D+4.5,Length);
+            Line(A,B,Glass,3.5);
+            Line(A,B,Tint,1.8);
+        }
+        const FVector2D Badge=Anchor+Dir*(Length+16.);
+        Panel(Badge.X-17,Badge.Y-16,34,32,Tint);
+        Sprite(Spec->Sprite,Badge.X-13,Badge.Y-13,26);
+        Hit(Badge.X-17,Badge.Y-16,34,32,EAction::Fire,Item,true);
+    }
+}
+
+void APBHUD::Dock(const APBBox& Box,int32 Side,float X,float Y)
+{
+    const int32 Face=Box.FaceForScreen(static_cast<EPBScreenSide>(Side));
+    const int32 Item=Box.Inventory()->OnFace(Face);
+    const auto* Spec=Item>=0 ? Box.Inventory()->Items()[Item].Spec() : nullptr;
+    const auto Tint=Spec ? Spec->Style().Color : Edge;
+    Panel(X,Y,146,54,Tint);
+    if (Spec) Sprite(Spec->Sprite,X+17,Y+6,42);
+    else { Line({X+27,Y+27},{X+47,Y+27},Muted,1.5); }
+    Line({X+68,Y+9},{X+61,Y+45},Edge);
+    static const TCHAR* Keys[]={TEXT("W"),TEXT("A"),TEXT("S"),TEXT("D")};
+    const bool ShowRoll=Spec && Spec->IsA<UPBRoller>() && Box.FaceNormal(Face).Z<-.99;
+    Label(Keys[Side],X+(ShowRoll ? 88 : 103),Y+27,1.15,Spec ? Tint : Muted,true);
+    if (ShowRoll)
+    {
+        const FVector Direction=Box.RollerDirection(Face,Box.Inventory()->Items()[Item].MountTurns);
+        const FVector Local=FRotator(-40.,Box.CameraYaw(),0.).UnrotateVector(Direction);
+        const FVector2D Axis=FVector2D(Local.Y,-Local.Z).GetSafeNormal();
+        const FVector2D Center(X+115,Y+27);
+        Arrow(Center-Axis*10,Center+Axis*10,Tint);
+    }
+    if (Spec && Box.CooldownLeft(Item)>0 && Spec->Cooldown>0)
+        Rect(X+9,Y+50,123*(1.-Box.CooldownLeft(Item)/Spec->Cooldown),2,Tint);
+    Hit(X,Y,146,54,EAction::Direction,Side,true);
+}
+
+void APBHUD::Flight(const APBBox& Box)
+{
+    const auto& Room=*Box.Floor();
+    HiddenModules(Box);
+    if (Room.bIndependent)
+        Button(296,16,170,37,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
+    Button(16,16,48,37,TEXT(""),EAction::Menu);
+    for (int32 I=0;I<3;++I) Line({32,29.+5*I},{48,29.+5*I},Cyan,2);
+    Panel(72,16,210,37,Edge);
+    FString Caption=(Room.bHard ? TEXT("困难 · ") : TEXT(""))+Room.Title.ToString();
+    if (Caption.Len()>12) Caption=Caption.Left(11)+TEXT("…");
+    Label(Caption,177,34.5,1.0,FLinearColor::White,true);
+    Panel(16,63,266,116,Edge);
+    Compass(Box,83,121);
+    Label(Box.StatusLabel(),207,121,.82,Cyan,true);
+    FString Circuit = Room.CircuitStatus();
+    if (Room.bSealGyro && Box.Inventory()->Items().ContainsByPredicate(
+        [](const FPBItem& Item){ return Item.Spec()->IsA<UPBGyro>(); }))
+        Circuit+=TEXT("   回转盘封印");
+    if (!Circuit.IsEmpty()) Label(Circuit,149,202,.88,Cyan,true);
+    if (Box.CanRefit()) Button((Width-144)/2,Height-113,144,32,TEXT("改装组件"),EAction::Refit,0,true);
+    const auto* Tile=Box.TileHere();
+    const double Now=FPlatformTime::Seconds();
+    if (TerrainEnteredAt<0 || Tile!=ShownTile.Get())
+    {
+        ShownTile=Tile;
+        TerrainEnteredAt=Now+(Box.Phase()==EPBPhase::RideIn ? .25 : 0.);
+    }
+    const float Extend=FMath::SmoothStep(0.,.42,Now-TerrainEnteredAt);
+    const float RX=Width-192*Extend;
+    Panel(RX,16,212,54,Cyan);
+    Label(TEXT("地块图鉴"),RX+101,31,.8,Muted,true);
+    Label(Tile ? FPBTileEntry::From(*Tile).Name() : TEXT("悬空"),RX+101,53,1.05,FLinearColor::White,true);
+    Line({RX+26,38},{RX+21,43},Cyan,2);
+    Line({RX+21,43},{RX+26,48},Cyan,2);
+    Cassette=FBox2D(FVector2D(RX,16)*Scale,FVector2D(RX+212,70)*Scale);
+    Hit(RX,16,212,54,EAction::Archive,0,true);
+    Dock(Box,0,(Width-146)/2,16);
+    Dock(Box,1,16,(Height-54)/2);
+    Dock(Box,2,(Width-146)/2,Height-70);
+    Dock(Box,3,Width-162,(Height-54)/2);
+    Button(16,Height-50,128,34,TEXT("Q   右旋视角"),EAction::Turn,1);
+    Button(Width-144,Height-50,128,34,TEXT("E   左旋视角"),EAction::Turn,-1);
+    if (!Box.Feedback().IsEmpty()) Label(Box.Feedback(),Width*.5,Height-134,1.,FLinearColor(1,.77,.43),true);
+    if (Box.Fade()>0) Rect(0,0,Width,Height,FLinearColor(0,0,0,Box.Fade()));
+    if (Box.Phase()==EPBPhase::Complete)
+    {
+        Buttons.Reset();
+        Rect(0,0,Width,Height,Glass);
+        if (Room.bIndependent)
+        {
+            Label(TEXT("独立关卡已通关"),Width*.5,Height*.42,2,Cyan,true);
+            Button(Width*.5-100,Height*.52,200,44,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
+            return;
+        }
+        Label(Room.Campaign->Floors.Last().FloorId==Room.FloorId ? TEXT("已抵达顶层") : TEXT("本层已通关"),Width*.5,Height*.42,2.3,Cyan,true);
+        Label(Room.bHard && Room.Campaign->Floors.Last().FloorId!=Room.FloorId ? FString(TEXT("通关下一层普通关，即可挑战对应困难关")) : Room.Title.ToString(),Width*.5,Height*.42+55,1,FLinearColor::White,true);
+        Button((Width-125)/2,Height*.42+98,125,32,TEXT("查看图鉴"),EAction::Archive);
+        Button((Width-125)/2,Height*.42+142,125,32,TEXT("楼层导航"),EAction::Floors);
+    }
+}
+
+void APBHUD::Menu(const APBBox& Box)
+{
+    Rect(0,0,Width,Height,FLinearColor(0,0,0,.60));
+    const float X=Width/2-205,Y=Height/2-139;
+    Panel(X,Y,410,360,Edge);
+    Label(Box.Floor()->Title.ToString(),X+205,Y+32,1.3,Cyan,true);
+    Button(X+22,Y+56,366,35,TEXT("查看攻略"),EAction::Guide);
+    Button(X+22,Y+103,366,35,TEXT("继续游戏"),EAction::Resume);
+    Button(X+22,Y+150,176,35,TEXT("查看图鉴"),EAction::Archive);
+    if (Box.CanRefit()) Button(X+210,Y+150,178,35,TEXT("改装组件"),EAction::Refit);
+    Button(X+22,Y+211,176,35,TEXT("重新开始本层"),EAction::Restart);
+    if (!Box.Floor()->bIndependent) Button(X+210,Y+211,178,35,TEXT("楼层导航"),EAction::Floors);
+    if (Box.Floor()->bIndependent)
+        Button(X+22,Y+261,366,34,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
+    else Button(X+22,Y+261,366,34,Box.Floor()->bHard ? TEXT("查看普通关卡") : TEXT("查看困难关卡"),EAction::Difficulty);
+    Button(X+22,Y+309,176,33,TEXT("返回标题"),EAction::Title);
+    Button(X+210,Y+309,178,33,TEXT("退出游戏"),EAction::Quit);
+}
+
+void APBHUD::Guide(const APBBox& Box)
+{
+    const auto& Room=*Box.Floor();
+    FString Hint=Room.Hint.ToString();
+    if (!Room.bHard && Room.FloorId==TEXT("01_Ignition"))
+        Hint=TEXT("在起点点击「改装组件」，把推进器装到西面。\n按对应数字键或方向按钮，向金色电梯推进。");
+    TArray<FString> Lines;
+    Hint.ParseIntoArrayLines(Lines,true);
+    TArray<FString> Rows;
+    for (const FString& LineText:Lines)
+        for (int32 Offset=0;Offset<LineText.Len();Offset+=24)
+            Rows.Add(LineText.Mid(Offset,24));
+    const float H=144+Rows.Num()*28;
+    const float X=Width/2-250,Y=(Height-H)/2;
+    Rect(0,0,Width,Height,FLinearColor(0,0,0,.6));
+    Panel(X,Y,500,H,Edge);
+    Label(TEXT("本层攻略 · ")+Room.Title.ToString(),X+250,Y+33,1.15,Cyan,true);
+    for (int32 I=0;I<Rows.Num();++I)
+        Label(Rows[I],X+250,Y+77+28*I,1,FLinearColor::White,true);
+    Button(X+56,Y+H-54,182,34,TEXT("返回菜单"),EAction::Menu);
+    Button(X+262,Y+H-54,182,34,TEXT("继续游戏"),EAction::Resume);
+}
+
+void APBHUD::OpenDirectory(const APBBox& Box,bool Opposite)
+{
+    const auto* Room=Box.Floor();
+    DirectoryCampaign=Room ? Room->Campaign.Get() :
+        GetWorld()->GetAuthGameMode<APBGameMode>()->ActiveCampaign.LoadSynchronous();
+    if (!DirectoryCampaign || DirectoryCampaign->Floors.IsEmpty()) return;
+    const auto* Progress=GetGameInstance()->GetSubsystem<UPBInventory>();
+    bBrowseHard=(Room && Room->bHard)!=Opposite;
+    const auto& Floors=DirectoryCampaign->Floors;
+    const FName Last=Room ? Room->FloorId : Progress->RememberedFloor(false);
+    int32 Index=Floors.IndexOfByPredicate([Last](const FPBChapter& F){ return F.FloorId==Last; });
+    if (!Room && !Progress->CanPlay(*DirectoryCampaign,Index,false))
+    {
+        Index=0;
+        while (Progress->CanPlay(*DirectoryCampaign,Index+1,false)) ++Index;
+    }
+    FloorSection=FMath::Max(0,Index)/FloorsPerPage;
+    DirectoryReturn=Overlay;
+    Overlay=EOverlay::Floors;
+}
+
+void APBHUD::FloorDirectory()
+{
+    const auto& Floors=DirectoryCampaign->Floors;
+    const auto* Progress=GetGameInstance()->GetSubsystem<UPBInventory>();
+    const int32 First=FloorSection*FloorsPerPage;
+    const int32 Pages=FMath::DivideAndRoundUp(Floors.Num(),FloorsPerPage);
+    const float X=Width*.5f-408,Y=Height*.5f-248;
+    Rect(0,0,Width,Height,FLinearColor(.003,.009,.024,.91));
+    Button(24,22,112,40,TEXT("返回"),EAction::Back);
+    Button(Width-164,22,140,40,TEXT("独立关卡"),EAction::Library);
+    Button(Width-530,22,154,40,Progress->AllOpen() ? TEXT("恢复逐关解锁") : TEXT("全解锁"),EAction::UnlockAll,0,Progress->AllOpen());
+    Button(Width-362,22,186,40,bBrowseHard ? TEXT("切换到普通模式") : TEXT("切换到困难模式"),EAction::Difficulty,0,true);
+    int32 Wins=0;
+    for (const auto& Floor:Floors) if (Progress->Cleared(Floor.FloorId,bBrowseHard)) ++Wins;
+    Label(bBrowseHard ? TEXT("困难模式") : TEXT("普通模式"),X+408,Y+23,1.7,Cyan,true);
+    Label(FString::Printf(TEXT("%s    ·    已通关 %d / %d"),*Floors[First].Section,Wins,Floors.Num()),X+408,Y+68,1.,FLinearColor::White,true);
+    for (int32 I=First;I<FMath::Min(First+FloorsPerPage,Floors.Num());++I)
+    {
+        const auto& Floor=Floors[I];
+        const bool Play=Progress->CanPlay(*DirectoryCampaign,I,bBrowseHard);
+        const bool Won=Progress->Cleared(Floor.FloorId,bBrowseHard);
+        const int32 Slot=I-First;
+        const float Left=X,Top=Y+101+62*Slot;
+        const FLinearColor Tint=Play ? Cyan : Muted;
+        Panel(Left,Top,816,52,Play ? Cyan : Edge,Play);
+        Label(FString::Printf(TEXT("%02d"),I+1),Left+46,Top+26,1.26,Tint,true);
+        Label(Floor.Caption,Left+108,Top+26,1.1,Play ? FLinearColor::White : Muted,false,true);
+        Label(Floor.Lesson,Left+480,Top+26,.94,Play ? Cyan : Muted,true);
+        const FString Status=Play ? (Won ? TEXT("已通关") : TEXT("进入")) :
+            FString::Printf(TEXT("需通过普通 %02d"),bBrowseHard ? I+1 : I);
+        Label(Status,Left+710,Top+26,.86,Tint,true);
+        if (Play) Hit(Left,Top,816,52,EAction::Travel,I,true);
+    }
+    if (First>0) Button(X,Y+424,138,38,TEXT("上一章"),EAction::Section,-1);
+    if (FloorSection+1<Pages) Button(X+678,Y+424,138,38,TEXT("下一章"),EAction::Section,1);
+    Label(FString::Printf(TEXT("%d / %d"),FloorSection+1,Pages),X+408,Y+443,1,Cyan,true);
+    Label(Progress->AllOpen() ? TEXT("全解锁已开启，通关记录单独保存") : TEXT("通过普通关可解锁下一关和本关的困难模式"),
+        X+408,Y+493,.89,Muted,true);
+}
+
+void APBHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    Buttons.Reset();
+    APBBox* Box=Cast<APBBox>(GetOwningPawn());
+    if (!Canvas || !Box) return;
+    Scale=FMath::Max(.1f,FMath::Min(Canvas->SizeX/1220.f,Canvas->SizeY/710.f));
+    Width=Canvas->SizeX/Scale;
+    Height=Canvas->SizeY/Scale;
+    if (Box->IsTitle() && Boards()->ReturnTo!=EPBReturn::None)
+    {
+        const auto Return=Boards()->ReturnTo;
+        Boards()->ReturnTo=EPBReturn::None;
+        if (Return==EPBReturn::Editor) BoardCommand(1);
+        else
+        {
+            OpenDirectory(*Box);
+            LibraryReturn=EOverlay::Floors;
+            Boards()->Refresh(CatalogCampaign(),Boards()->BrowseOfficial);
+            Overlay=EOverlay::Library;
+        }
+    }
+    if (Overlay==EOverlay::Editor || Overlay==EOverlay::Library) { BoardScreen(); return; }
+    if (Overlay==EOverlay::Floors) { FloorDirectory(); return; }
+    if (Box->IsTitle())
+    {
+        const float X=Width*.13f, Y=Height*.43f;
+        Label(TEXT("轨道归航"),X,Y-62,3.7,FLinearColor(.85,.96,1.));
+        Rect(X+3,Y+16,64,2,Cyan);
+        Button(X,Y+68,215,47,TEXT("开始游戏"),EAction::Start,0,true);
+        Button(X,Y+130,215,43,TEXT("关卡编辑器"),EAction::Editor);
+        Button(X,Y+188,215,43,TEXT("退出游戏"),EAction::Quit);
+        return;
+    }
+    if (!Box->Floor() || !Box->Inventory()) return;
+    if (IsRefitting())
+    {
+        Refit(*Box);
+        return;
+    }
+    Flight(*Box);
+    if (BlocksGameplay()) Buttons.Reset();
+    if (Overlay==EOverlay::Menu) Menu(*Box);
+    if (Overlay==EOverlay::Guide) Guide(*Box);
+    if (Overlay==EOverlay::Archive) Archive();
+}
+
+void APBHUD::Scroll(int32 Direction)
+{
+    if (Overlay==EOverlay::Editor) Boards()->Zoom=FMath::Clamp(Boards()->Zoom-Direction*4,12,72);
+    if (IsRefitting()) CycleRefit(Direction);
+    if (Overlay==EOverlay::Archive && !bClosing) Page(Direction);
+}
+
+void APBHUD::Back()
+{
+    if (IsRefitting())
+    {
+        if (Station.bChoosing)
+        {
+            Station.bChoosing=false;
+            if (auto* Box=Cast<APBBox>(GetOwningPawn())) Box->DressFaces();
+        }
+        else Station.bClosing=true;
+        Buttons.Reset();
+        return;
+    }
+    if (Overlay==EOverlay::Library || Overlay==EOverlay::Editor)
+    {
+        if (NameDialog) return;
+        if (Pending || !PendingDeletePath.IsEmpty())
+        {
+            Pending=0;
+            PendingDeletePath.Reset();
+            Buttons.Reset();
+            return;
+        }
+        Overlay=Overlay==EOverlay::Library ? LibraryReturn : EOverlay::None;
+        Buttons.Reset();
+        return;
+    }
+    if (Overlay==EOverlay::Archive) { bClosing=!bClosing; return; }
+    if (Overlay==EOverlay::Floors) { Overlay=DirectoryReturn; Buttons.Reset(); return; }
+    if (Overlay==EOverlay::Guide) { Overlay=EOverlay::Menu; Buttons.Reset(); return; }
+    Overlay=Overlay==EOverlay::None ? EOverlay::Menu : EOverlay::None;
+    Buttons.Reset();
+}
+
+bool APBHUD::PullArchive(FVector2D Pixel, APBBox&)
+{
+    if (BlocksGameplay() || !Buttons.ContainsByPredicate([Pixel](const FButton& B){
+        return B.Action==EAction::Archive && B.Contains(Pixel);
+    })) return false;
+    OpenArchive();
+    return true;
+}
+
+bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
+{
+    for (const FButton B:Buttons)
+    {
+        if (!B.Contains(Pixel)) continue;
+        if (B.Action!=EAction::Fire && B.Action!=EAction::Direction) UPBAudio::Cue(this,TEXT("Select"));
+        switch (B.Action)
+        {
+        case EAction::Back: Back(); break;
+        case EAction::Board: BoardCommand(B.Value); break;
+        case EAction::Editor: BoardCommand(1); break;
+        case EAction::Library:
+            LibraryReturn=Overlay;
+            BoardCommand(2);
+            break;
+        case EAction::LeaveBoard: LeaveBoard(); break;
+        case EAction::DeleteBoard:
+        {
+            const auto& Files=Boards()->Files;
+            if (Overlay==EOverlay::Library && Files.IsValidIndex(B.Value) && !Files[B.Value].Official)
+                PendingDeletePath=Files[B.Value].Path;
+            Buttons.Reset();
+            return true;
+        }
+        case EAction::Start: OpenDirectory(Box); break;
+        case EAction::Title:
+            UGameplayStatics::OpenLevel(this,TEXT("/Game/PushBox/Maps/Title")); break;
+        case EAction::Quit:
+            UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false); break;
+        case EAction::Floors: OpenDirectory(Box); break;
+        case EAction::Section: FloorSection+=B.Value; break;
+        case EAction::Align: TurnMount(Box,B.Value); break;
+        case EAction::UnlockAll: GetGameInstance()->GetSubsystem<UPBInventory>()->ToggleAll(); break;
+        case EAction::Difficulty:
+            if (Overlay==EOverlay::Floors) bBrowseHard=!bBrowseHard;
+            else OpenDirectory(Box,true);
+            break;
+        case EAction::Travel:
+        {
+            auto* Inventory=GetGameInstance()->GetSubsystem<UPBInventory>();
+            if (!DirectoryCampaign || !Inventory->CanPlay(*DirectoryCampaign,B.Value,bBrowseHard)) break;
+            const auto& Floor=DirectoryCampaign->Floors[B.Value];
+            const auto Map=bBrowseHard ? Floor.HardMap : Floor.Map;
+            if (Map.IsNull()) break;
+            Inventory->PrepareSelection();
+            UPBBoards::Travel(this,DirectoryCampaign,B.Value,bBrowseHard);
+            break;
+        }
+        case EAction::Menu: Overlay=EOverlay::Menu; break;
+        case EAction::Guide: Overlay=EOverlay::Guide; break;
+        case EAction::Resume: Overlay=EOverlay::None; break;
+        case EAction::Refit: OpenRefit(); break;
+        case EAction::Archive: OpenArchive(); break;
+        case EAction::CloseArchive: bClosing=true; break;
+        case EAction::Restart: Box.Restart(); Overlay=EOverlay::None; break;
+        case EAction::Turn: Box.TurnCamera(B.Value); break;
+        case EAction::Direction: Box.FireDirection(static_cast<EPBScreenSide>(B.Value)); break;
+        case EAction::Fire: Box.Fire(B.Value); break;
+        case EAction::PickFace: ChooseRefitFace(B.Value); break;
+        case EAction::PickItem: SelectRefitSlot(B.Value); break;
+        case EAction::CycleItem: CycleRefit(B.Value); break;
+        case EAction::ExitRefit: Back(); break;
+        case EAction::Group: ArchiveGroup(B.Value); break;
+        case EAction::Page: Page(B.Value); break;
+        }
+        if (Overlay==EOverlay::Floors) Buttons.Reset();
+        return true;
+    }
+    if (IsRefitting())
+    {
+        if (Station.bChoosing && !Station.Picker.IsInsideOrOn(Pixel)) AcceptRefit();
+        else if (!Station.bChoosing && Station.Focus<=0 && Station.Flight>=1) Back();
+        return true;
+    }
+    if (Box.IsTitle() || BlocksGameplay() || Box.Phase()==EPBPhase::Complete) return true;
+    FVector Origin,Ray;
+    auto* PC=GetOwningPlayerController();
+    if (!PC || !PC->DeprojectScreenPositionToWorld(Pixel.X,Pixel.Y,Origin,Ray)) return false;
+    double Distance=100000.;
+    const int32 Face=Box.FaceHit(Origin,Ray,&Distance);
+    if (const auto* Tile=Box.Floor()->PickTile(Origin,Ray,Distance)) OpenTileArchive(Tile);
+    else if (Face!=INDEX_NONE) OpenRefit();
+    else return false;
+    return true;
+}
+
