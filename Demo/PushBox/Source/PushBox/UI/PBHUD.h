@@ -46,6 +46,7 @@ private:
     void ShowScreen(FName Name,int32 Order=0);
     void Layout(APBBox* Box);
     void Control(FName Name,EAction Action,int32 Value=0);
+    void HitPlate(const class UPBPlate* Frame,FVector2D P,FVector2D S,EAction Action,int32 Value);
     void RefitMap(const APBBox& Box);
     void BoardScreen();
     void BoardCommand(int32 Id);
@@ -67,6 +68,7 @@ private:
         FBox2D Bounds;
         EAction Action;
         int32 Value;
+        float Slant;
         bool Contains(FVector2D Pixel) const;
     };
     TArray<FButton> Buttons;

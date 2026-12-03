@@ -3,6 +3,7 @@
 #include "Player/PBBox.h"
 #include "Engine/Canvas.h"
 #include "UI/PBScreen.h"
+#include "UI/PBPlate.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -138,6 +139,8 @@ void APBHUD::Dock(const APBBox& Box,int32 Side)
     static const FName Slots[]={TEXT("Slot_DockW"),TEXT("Slot_DockA"),TEXT("Slot_DockS"),TEXT("Slot_DockD")};
     FVector2D P,S;
     if (!ActivePage->Region(Slots[Side],P,S)) return;
+    auto* Frame=Cast<UPBPlate>(ActivePage->GetWidgetFromName(Slots[Side]));
+    if (Frame) Frame->Style(Tint,Frame->Face,false);
     const float X=P.X+(S.X-146)*.5,Y=P.Y+(S.Y-54)*.5;
     if (Spec) Sprite(Spec->Sprite,X+17,Y+6,42);
     else { Line({X+27,Y+27},{X+47,Y+27},Muted,1.5); }
@@ -155,7 +158,7 @@ void APBHUD::Dock(const APBBox& Box,int32 Side)
     }
     if (Spec && Box.CooldownLeft(Item)>0 && Spec->Cooldown>0)
         Rect(X+9,Y+50,123*(1.-Box.CooldownLeft(Item)/Spec->Cooldown),2,Tint);
-    Hit(P.X,P.Y,S.X,S.Y,EAction::Direction,Side);
+    HitPlate(Frame,P,S,EAction::Direction,Side);
 }
 
 void APBHUD::Flight(const APBBox& Box)
@@ -253,8 +256,16 @@ void APBHUD::Guide(const APBBox& Box)
     Rect(0,0,Width,Height,FLinearColor(0,0,0,.6));
     Panel(X,Y,500,H,Edge);
     FVector2D P,S;
-    ActivePage->Place(TEXT("Slot_Heading"),P,S);
-    Label(Room.Title.ToString(),X+250,Y+33,1.15,Cyan,true);
+    if (ActivePage->Place(TEXT("Slot_Heading"),P,S))
+    {
+        // Follow the top of the variable-height guide while retaining the Designer offset.
+        ActivePage->GetWidgetFromName(TEXT("Slot_Heading"))->SetRenderTranslation({0,108-H*.5});
+        if (auto* Heading=Cast<UTextBlock>(ActivePage->GetWidgetFromName(TEXT("Text_Heading"))))
+        {
+            const FString Caption=TEXT("本层攻略 · ")+Room.Title.ToString();
+            if (Heading->GetText().ToString()!=Caption) Heading->SetText(FText::FromString(Caption));
+        }
+    }
     for (int32 I=0;I<Rows.Num();++I)
         Label(Rows[I],X+250,Y+77+28*I,1,FLinearColor::White,true);
     Button(X+56,Y+H-54,182,34,TEXT("返回菜单"),EAction::Menu);
@@ -359,13 +370,29 @@ void APBHUD::ShowScreen(FName Name,int32 Order)
     ActivePage->BeginFrame({Width,Height},Units);
 }
 
+void APBHUD::HitPlate(const UPBPlate* Frame,FVector2D P,FVector2D S,EAction Action,int32 Value)
+{
+    Buttons.Add({FBox2D(P*Scale,(P+S)*Scale),Action,Value,
+                 Frame && Frame->UsesFrame() ? UPBPlate::Slant(S.Y)*Scale : 0.f});
+}
+
 void APBHUD::Control(FName Name,EAction Action,int32 Value)
 {
     FVector2D P,S;
     if (!ActivePage->Place(Name,P,S)) return;
-    Hit(P.X,P.Y,S.X,S.Y,Action,Value);
-    if (Action==EAction::Group && Value==GroupIndex)
-        Rect(P.X+6,P.Y+S.Y-3,S.X-12,2,Cyan);
+    auto* Frame=Cast<UPBPlate>(ActivePage->GetWidgetFromName(Name));
+    HitPlate(Frame,P,S,Action,Value);
+    auto* Caption=Frame ? Cast<UTextBlock>(Frame->GetContent()) : nullptr;
+    if (Action==EAction::Group && Frame)
+    {
+        const bool Selected=Value==GroupIndex;
+        Frame->Style(Selected ? Cyan : Edge,Frame->Face,false);
+        if (Caption)
+            Caption->SetColorAndOpacity(Selected ? Cyan : FLinearColor::White);
+    }
+    if (Action==EAction::Menu && Name==TEXT("Slot_Menu") && Caption && Caption->GetText().IsEmpty())
+        for (int32 I=0;I<3;++I)
+            Line(P+S*.5+FVector2D(-8,-5+5*I),P+S*.5+FVector2D(8,-5+5*I),Cyan,2);
 }
 
 void APBHUD::Layout(APBBox* Box)
@@ -390,6 +417,7 @@ void APBHUD::Layout(APBBox* Box)
         ShowScreen(TEXT("Title"));
         FVector2D P,S;
         ActivePage->Place(TEXT("Slot_Heading"),P,S);
+        Rect(P.X+3,P.Y+S.Y-2,64,2,Cyan);
         Control(TEXT("Slot_Start"),EAction::Start);
         Control(TEXT("Slot_Editor"),EAction::Editor);
         Control(TEXT("Slot_Quit"),EAction::Quit);

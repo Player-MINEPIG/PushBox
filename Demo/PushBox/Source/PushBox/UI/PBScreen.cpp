@@ -1,4 +1,5 @@
 #include "UI/PBScreen.h"
+#include "UI/PBPlate.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -15,12 +16,13 @@ void UPBScreen::BeginFrame(FVector2D InExtent,float InUnits)
     if (!FMath::IsNearlyEqual(Units,InUnits)) SetRenderScale({InUnits,InUnits});
     Extent=InExtent;
     Units=InUnits;
-    UsedImages=UsedLabels=Layer=0;
+    UsedPanels=UsedImages=UsedLabels=Layer=0;
     VisibleThisFrame.Reset();
 }
 
 void UPBScreen::FinishFrame()
 {
+    for (int32 I=UsedPanels;I<Panels.Num();++I) Panels[I]->SetVisibility(ESlateVisibility::Collapsed);
     for (int32 I=UsedImages;I<Images.Num();++I) Images[I]->SetVisibility(ESlateVisibility::Collapsed);
     for (int32 I=UsedLabels;I<Labels.Num();++I) Labels[I]->SetVisibility(ESlateVisibility::Collapsed);
     for (UWidget* W:Managed)
@@ -67,6 +69,20 @@ template<class T> T* UPBScreen::Acquire(TArray<T*>& Pool,int32& Count)
     if (S->GetZOrder()!=Layer) S->SetZOrder(Layer);
     ++Layer;
     return W;
+}
+
+void UPBScreen::Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool Lit)
+{
+    auto* W=Acquire(Panels,UsedPanels);
+    auto* S=CastChecked<UCanvasPanelSlot>(W->Slot);
+    if (S->GetPosition()!=Position) S->SetPosition(Position);
+    if (S->GetSize()!=Size) S->SetSize(Size);
+    if (W->Background.GetResourceObject()!=PanelBrush.GetResourceObject())
+    {
+        W->SetBrush(PanelBrush);
+        W->SynchronizeProperties();
+    }
+    W->Style(Edge,PanelFill,Lit);
 }
 
 void UPBScreen::Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObject* Resource,float Angle,float U,float UW)

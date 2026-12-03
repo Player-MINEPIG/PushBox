@@ -52,8 +52,8 @@ void APBHUD::RefitMap(const APBBox& Box)
     const float Font=Large ? 1.1f : .78f;
     Label(TEXT("北"),Center.X,P.Y+13,Font,Accent,true);
     Label(TEXT("南"),Center.X,P.Y+S.Y-35,Font,Subtle,true);
-    Label(TEXT("西"),P.X+14,Center.Y,Font,Subtle,true);
-    Label(TEXT("东"),P.X+S.X-14,Center.Y,Font,Subtle,true);
+    Label(TEXT("西"),P.X+23,Center.Y,Font,Subtle,true);
+    Label(TEXT("东"),P.X+S.X-23,Center.Y,Font,Subtle,true);
     if (Large)
     {
         Label(TEXT("◆ 当前位置"),Center.X-155,P.Y+S.Y-14,.9,ActivePage->PlayerColor,true);
@@ -66,7 +66,7 @@ void APBHUD::RefitMap(const APBBox& Box)
     for (const auto& Pair:Room.MapTiles()) Bounds+=FVector2D(Pair.Key);
     if (!Bounds.bIsValid) return;
     const FVector2D Cells=Bounds.GetSize()+FVector2D(1,1);
-    const double Pitch=FMath::Min((S.X-48)/Cells.X,(S.Y-68)/Cells.Y);
+    const double Pitch=FMath::Min((S.X-68)/Cells.X,(S.Y-68)/Cells.Y);
     if (Pitch<=0) return;
     const double Side=Pitch*.9;
     for (const auto& Pair:Room.MapTiles())

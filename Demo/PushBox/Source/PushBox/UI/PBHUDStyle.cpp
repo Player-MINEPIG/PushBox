@@ -1,21 +1,24 @@
 #include "UI/PBHUD.h"
 #include "UI/PBScreen.h"
+#include "UI/PBPlate.h"
 
 void APBHUD::Panel(float X,float Y,float W,float H,FLinearColor Border,bool bLit)
 {
-    Rect(X,Y,W,H,Border);
-    Rect(X+2,Y+2,W-4,H-4,bLit ? FMath::Lerp(ActivePage->PanelFill,Border,.22f) : ActivePage->PanelFill);
-    Rect(X+6,Y+4,FMath::Min(W*.24f,48.f),1.5f,Border);
+    ActivePage->Panel({X,Y},{W,H},Border,bLit);
 }
 
 bool APBHUD::FButton::Contains(FVector2D Pixel) const
 {
-    return Bounds.IsInsideOrOn(Pixel);
+    if (!Bounds.IsInsideOrOn(Pixel)) return false;
+    if (Slant<=0) return true;
+    const double Fraction=(Pixel.Y-Bounds.Min.Y)/Bounds.GetSize().Y;
+    return Pixel.X>=Bounds.Min.X+Slant*(1.-Fraction) && Pixel.X<=Bounds.Max.X-Slant*Fraction;
 }
 
-void APBHUD::Hit(float X,float Y,float W,float H,EAction Action,int32 Value,bool)
+void APBHUD::Hit(float X,float Y,float W,float H,EAction Action,int32 Value,bool Framed)
 {
-    Buttons.Add({FBox2D(FVector2D(X,Y)*Scale,FVector2D(X+W,Y+H)*Scale),Action,Value});
+    Buttons.Add({FBox2D(FVector2D(X,Y)*Scale,FVector2D(X+W,Y+H)*Scale),Action,Value,
+                 Framed && !ActivePage->PanelBrush.GetResourceObject() ? UPBPlate::Slant(H)*Scale : 0.f});
 }
 
 void APBHUD::Label(const FString& Text,float X,float Y,float Size,FLinearColor Color,bool Centered,bool CenterY)
