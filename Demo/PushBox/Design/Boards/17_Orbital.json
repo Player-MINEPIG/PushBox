@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "title": "17  跨隙试航",
+  "hint": "观察断口宽度，把跨隙足朝向隔岸落点。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    }
+  ]
+}

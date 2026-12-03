@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "title": "05  没有工位的尽头",
+  "hint": "信标旁没有工位。出发前就要备好反向动作，可以推进去、翻回来，也可以把喷口装在顶面，翻进去再推回来。\n先穿蓝门取灯并撤回，再用同样的往返办法触发另一侧的换相台。提前换相会封住取灯路线。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Workshop.Workshop",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/AmberGate.AmberGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    }
+  ]
+}

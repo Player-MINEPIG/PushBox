@@ -1,0 +1,390 @@
+#include "World/PBRoom.h"
+#include "Campaign/PBInventory.h"
+#include "Engine/GameInstance.h"
+#include "Rendering/PBModel.h"
+#include "EngineUtils.h"
+#include "Components/TextRenderComponent.h"
+
+namespace
+{
+    const TCHAR* CircuitGlyph(EPBCircuit CircuitType)
+    {
+        static const TCHAR* Marks[] = {TEXT(""),TEXT("*"),TEXT("+"),TEXT("B"),TEXT("A"),TEXT("X"),TEXT("1"),TEXT("2"),TEXT("3")};
+        return Marks[static_cast<int32>(CircuitType)];
+    }
+}
+
+APBTile::APBTile()
+{
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bStartWithTickEnabled=false;
+    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("TileOrigin"));
+    Chassis = PBModel::Part(this, TEXT("Chassis"), RootComponent, false, FVector(0,0,-18), FVector(.86,.86,.18));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Frame(TEXT("/Game/PushBox/Orbital/SM_OrbitalDeck.SM_OrbitalDeck"));
+    Chassis->SetStaticMesh(Frame.Object);
+    Deck = PBModel::Part(this,TEXT("Deck"),RootComponent,false,FVector(0,0,-6),FVector(.975,.975,.12));
+    Mark = CreateDefaultSubobject<UTextRenderComponent>(TEXT("CircuitMark"));
+    Mark->SetupAttachment(RootComponent);
+    Mark->SetRelativeLocation(FVector(0,0,3));
+    Mark->SetRelativeRotation(FRotator(90,0,0));
+    Mark->SetHorizontalAlignment(EHTA_Center);
+    Mark->SetVerticalAlignment(EVRTA_TextCenter);
+    Mark->SetWorldSize(49.f);
+    Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SocketMark=CreateDefaultSubobject<UTextRenderComponent>(TEXT("TurnSocketMark"));
+    SocketMark->SetupAttachment(RootComponent);
+    SocketMark->SetRelativeLocation(FVector(26,0,3));
+    SocketMark->SetRelativeRotation(FRotator(90,0,0));
+    SocketMark->SetHorizontalAlignment(EHTA_Center);
+    SocketMark->SetVerticalAlignment(EVRTA_TextCenter);
+    SocketMark->SetWorldSize(26);
+    SocketMark->SetText(FText::FromString(TEXT("@")));
+    SocketMark->SetTextRenderColor(FColor(203,145,255));
+    SocketMark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    for (int32 I=0; I<5; ++I)
+        Stripes.Add(PBModel::Part(this,*FString::Printf(TEXT("Inlay%d"),I),RootComponent,false,FVector::ZeroVector,FVector(.055,.78,.025)));
+}
+
+void APBTile::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    Style();
+}
+
+void APBTile::BeginPlay()
+{
+    Super::BeginPlay();
+    Style();
+    if (bLiftLocked) DisplayLift(false);
+}
+
+void APBTile::ShowRewards(const TArray<FPBGrant>& Grants)
+{
+    ClearRewards();
+    for (const auto& Grant:Grants)
+    {
+        const UPBModule* Module=Grant.Module.GetDefaultObject();
+        if (!Module || !Module->FaceMesh) continue;
+        auto* Display=NewObject<UStaticMeshComponent>(this);
+        Display->SetupAttachment(RootComponent);
+        Display->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Display->SetRelativeScale3D(FVector(.8));
+        Module->Dress(Display);
+        Display->RegisterComponent();
+        Rewards.Add(Display);
+    }
+    SetActorTickEnabled(!Rewards.IsEmpty());
+    if (!Rewards.IsEmpty()) Tick(0);
+}
+
+void APBTile::ClearRewards()
+{
+    for (const auto& Display:Rewards) Display->DestroyComponent();
+    Rewards.Reset();
+    SetActorTickEnabled(false);
+}
+
+void APBTile::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    const double T=GetWorld()->GetTimeSeconds();
+    for (int32 I=0;I<Rewards.Num();++I)
+    {
+        const double X=(I-(Rewards.Num()-1)*.5)*45.;
+        Rewards[I]->SetRelativeLocationAndRotation(FVector(X,0,56.+5.*FMath::Sin(2.*T)),
+            FRotator(38.,20.+T*32.,0));
+    }
+}
+
+void APBTile::Style()
+{
+    if (!Surface) return;
+    SocketMark->SetVisibility(HasSocket());
+    DisplayCircuit(false);
+    Chassis->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/PushBox/Orbital/SM_OrbitalDeck.SM_OrbitalDeck")));
+    Chassis->EmptyOverrideMaterials();
+    Chassis->SetRelativeLocation(FVector::ZeroVector);
+    Chassis->SetRelativeScale3D(FVector::OneVector);
+    Deck->SetRelativeScale3D(FVector(.852,.852,.10));
+    Deck->SetRelativeLocation(FVector(0.,0.,-4.8));
+    PBModel::Paint(Deck, Surface->Color, Surface->DeckFinish);
+    for (int32 I=0; I<Stripes.Num(); ++I)
+    {
+        Stripes[I]->SetVisibility(I < Surface->Ribs);
+        Stripes[I]->SetRelativeLocation(FVector((I - (Surface->Ribs-1)*.5) * 15.,0,1.));
+        PBModel::Paint(Stripes[I], FLinearColor(.06,.10,.14));
+    }
+    if (HasSocket()) DisplaySocket(true);
+}
+
+void APBTile::DisplaySocket(bool bReady)
+{
+    const bool Centered=Surface && Surface->Circuit==EPBCircuit::None && !bRollContact &&
+        !Surface->bWorkshop && Surface->Ribs==0 && Surface->GetFName()!=TEXT("LiftExit");
+    SocketMark->SetRelativeLocation(FVector(Centered ? 0. : 21.,0.,3.5));
+    SocketMark->SetWorldSize(Centered ? 47.f : 30.f);
+    SocketMark->SetText(FText::FromString(bReady ? (Surface->Trait==EPBDeckTrait::Reverse ? TEXT("CW") : TEXT("@")) : TEXT("-")));
+    SocketMark->SetTextRenderColor(bReady ? FColor(92,28,141) : FColor(64,67,80));
+    for (int32 I=3;I<5;++I)
+    {
+        Stripes[I]->SetVisibility(true);
+        Stripes[I]->SetRelativeLocation(FVector(I==3 ? -34. : 34.,0,1.6));
+        Stripes[I]->SetRelativeScale3D(FVector(.078,.65,.029));
+        PBModel::Paint(Stripes[I],bReady ? FLinearColor(.36,.045,.73) : FLinearColor(.08,.07,.09));
+    }
+}
+
+FIntPoint APBRoom::Grid(const FVector& World)
+{
+    return FIntPoint(FMath::FloorToInt(World.X / CellSize + .5),FMath::FloorToInt(World.Y / CellSize + .5));
+}
+
+FString FPBTileEntry::Name() const
+{
+    if (bRoll && Surface->Circuit==EPBCircuit::Switch) return TEXT("R+ 滚压换相台");
+    if (bSocket && bRoll) return TEXT("@ 转座 · R 滚压触点");
+    if (bSocket) return TEXT("@ 回转盘转座");
+    if (bRoll) return TEXT("R 滚压触点");
+    return Surface->Label.ToString();
+}
+
+FString FPBTileEntry::Instructions() const
+{
+    FString Terrain=Surface->Description.ToString();
+    if (Surface->GetFName()==TEXT("LiftExit"))
+        Terrain=TEXT("金色电梯接触即离站。带星标的楼层要先点亮全部信标。\n灰色电梯上显示 *，可以借道。");
+    else if (Surface->GetFName()==TEXT("Ice"))
+        Terrain=TEXT("冰面摩擦小，点火后会滑得更远。\n停稳后，贴地的翻滚器可以沿箭头方向翻滚。\n如果落点悬空，方块会掉下去。");
+    else if (Surface->Circuit==EPBCircuit::Beacon)
+        Terrain=TEXT("在星标格心停稳即可点亮。点亮本层全部星标后，终点电梯恢复金色。");
+    if (!bSocket && !bRoll) return Terrain;
+    TArray<FString> Lines;
+    if (bSocket)
+    {
+        Lines.Add(TEXT("盘面朝下，在 @ 上停稳后启动，原地转动九十度。"));
+        Lines.Add(TEXT("每次停靠限转一次。短横表示已用，离开并重新进格可复位。"));
+    }
+    if (bRoll && Surface->Circuit==EPBCircuit::Switch)
+    {
+        Lines.Add(TEXT("只有用翻滚器翻入才切换蓝相和琥珀相。\n推进、滑过或停在上面都保持当前门色。"));
+        return FString::Join(Lines,TEXT("\n"));
+    }
+    if (bRoll) Lines.Add(TEXT("用翻滚器滚入 R 格，点亮触点。\n叠在换相台上会变成 R+，只有翻入才换相。"));
+    Lines.Add(Surface->Label.ToString()+TEXT(" · ")+Terrain);
+    return FString::Join(Lines,TEXT("\n"));
+}
+
+APBTile* APBRoom::PickTile(FVector Origin,FVector Ray,double MaxDistance) const
+{
+    APBTile* Picked=nullptr;
+    // Tiles have no physics collision. Include the visible sides and moving elevators.
+    const FVector End=Origin+Ray*MaxDistance;
+    for (const auto& Pair:Tiles)
+    {
+        const FVector AtWorld=Pair.Value->GetActorLocation();
+        const FBox Bounds(AtWorld+FVector(-49,-49,-24),AtWorld+FVector(49,49,.2));
+        FVector Hit,Normal;
+        float T;
+        if (FMath::LineExtentBoxIntersection(Bounds,Origin,End,FVector::ZeroVector,Hit,Normal,T))
+        {
+            const double Distance=(Hit-Origin).Size();
+            if (Distance<MaxDistance) { MaxDistance=Distance; Picked=Pair.Value; }
+        }
+    }
+    return Picked;
+}
+
+APBTile* APBRoom::At(FIntPoint Cell) const
+{
+    const auto* Found = Tiles.Find(Cell);
+    return Found ? Found->Get() : nullptr;
+}
+
+bool APBRoom::IndexTiles()
+{
+    if (!Campaign || !Campaign->Floors.ContainsByPredicate([this](const FPBChapter& F){ return F.FloorId == FloorId; }))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Missing campaign entry for %s"), *FloorId.ToString());
+        return false;
+    }
+    Tiles.Empty();
+    FBox Bounds(ForceInit);
+    for (TActorIterator<APBTile> It(GetWorld()); It; ++It)
+    {
+        APBTile* Tile = *It;
+        if (Tile->ActorHasTag(TEXT("ArchivePreview"))) continue;
+        const FVector P = Tile->GetActorLocation();
+        const FIntPoint Cell = Grid(P);
+        if (!Tile->Surface || Tiles.Contains(Cell) || !FMath::IsNearlyEqual(P.X,Cell.X*CellSize,.1) ||
+            !FMath::IsNearlyEqual(P.Y,Cell.Y*CellSize,.1) || !FMath::IsNearlyZero(P.Z,.1))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Invalid tile %s in floor %s"), *Tile->GetName(), *FloorId.ToString());
+            return false;
+        }
+        Tiles.Add(Cell, Tile);
+        Bounds += P;
+    }
+    if (FloorId.IsNone() || !StartTile || !ExitTile || StartTile == ExitTile ||
+        At(Grid(StartTile->GetActorLocation())) != StartTile || At(Grid(ExitTile->GetActorLocation())) != ExitTile)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Invalid floor endpoints: %s"), *GetName());
+        return false;
+    }
+    BoardCenter = Bounds.GetCenter();
+    BoardSpan = Bounds.GetSize().Size2D() + CellSize;
+    ResetCircuit();
+    return true;
+}
+
+void APBTile::DisplayCircuit(bool bActive)
+{
+    const auto CircuitType = Surface->Circuit;
+    if (CircuitType==EPBCircuit::None && !bRollContact && Surface->Trait!=EPBDeckTrait::Plain)
+    {
+        const auto Trait=Surface->Trait;
+        Mark->SetVisibility(Trait!=EPBDeckTrait::Reverse);
+        Mark->SetText(FText::FromString(Trait==EPBDeckTrait::Anchor ? TEXT("U") :
+            Trait==EPBDeckTrait::Brake ? TEXT("II") : TEXT("~")));
+        Mark->SetTextRenderColor(FColor::White);
+        return;
+    }
+    Mark->SetVisibility(CircuitType != EPBCircuit::None || bRollContact);
+    if (CircuitType == EPBCircuit::None && !bRollContact) return;
+    const bool bGate = CircuitType == EPBCircuit::AmberGate || CircuitType == EPBCircuit::BlueGate;
+    const TCHAR* Symbol = bRollContact ? TEXT("R") : CircuitGlyph(CircuitType);
+    if (bRollContact && CircuitType==EPBCircuit::Switch) Symbol=TEXT("R+");
+    if (bActive && CircuitType == EPBCircuit::Fuse) Symbol = TEXT("#");
+    else if (bActive && !bGate && CircuitType != EPBCircuit::Switch) Symbol = TEXT("OK");
+    Mark->SetText(FText::FromString(Symbol));
+    Mark->SetTextRenderColor(CircuitType == EPBCircuit::Switch ? FColor(23,37,40) :
+        bActive && CircuitType != EPBCircuit::Fuse ? FColor::White : FColor(194,210,218));
+    FLinearColor Color = Surface->Color;
+    if ((bGate && !bActive) || (CircuitType == EPBCircuit::Fuse && bActive)) Color *= .20f;
+    PBModel::Paint(Deck, Color, Surface->DeckFinish);
+}
+
+void APBRoom::ResetCircuit()
+{
+    Lit.Reset();
+    Spent.Reset();
+    LastDock = nullptr;
+    if (UsedSocket) UsedSocket->DisplaySocket(true);
+    UsedSocket = nullptr;
+    NextMark = 1;
+    Targets = 0;
+    BeaconCount=0;
+    bAmber = bHasGates = false;
+    for (const auto& Pair : Tiles)
+    {
+        APBTile* Tile = Pair.Value;
+        const auto CircuitType = Tile->Surface->Circuit;
+        if (CircuitType==EPBCircuit::Beacon) ++BeaconCount;
+        if ((Tile->bRollContact && CircuitType!=EPBCircuit::Switch) || CircuitType == EPBCircuit::Beacon || CircuitType >= EPBCircuit::First) ++Targets;
+        bHasGates |= CircuitType == EPBCircuit::Switch;
+        Tile->DisplayCircuit(CircuitType == EPBCircuit::BlueGate);
+    }
+    RemainingBeacons=BeaconCount;
+    ExitTile->DisplayLift(ExitUnlocked());
+}
+
+void APBTile::DisplayLift(bool bUnlocked)
+{
+    bLiftLocked=!bUnlocked;
+    PBModel::Paint(Deck,bUnlocked ? Surface->Color : FLinearColor(.16,.18,.22),Surface->DeckFinish);
+    Mark->SetText(FText::FromString(TEXT("*")));
+    Mark->SetTextRenderColor(FColor(255,228,164));
+    Mark->SetVisibility(!bUnlocked);
+}
+
+bool APBRoom::CanEnter(const APBTile* Tile) const
+{
+    if (!Tile) return false;
+    if (Tile==ExitTile) return true;
+    switch (Tile->Surface->Circuit)
+    {
+    case EPBCircuit::Fuse: return !Spent.Contains(Tile);
+    case EPBCircuit::BlueGate: return !bAmber;
+    case EPBCircuit::AmberGate: return bAmber;
+    default: return true;
+    }
+}
+
+bool APBRoom::EngageSocket(APBTile* Tile)
+{
+    if (!Tile || bSealGyro || !Tile->HasSocket() || Tile==UsedSocket) return false;
+    UsedSocket=Tile;
+    Tile->DisplaySocket(false);
+    return true;
+}
+
+void APBRoom::EnterCircuit(APBTile* Tile,bool bRolled)
+{
+    LastDock = nullptr;
+    if (UsedSocket && Tile!=UsedSocket)
+    {
+        UsedSocket->DisplaySocket(true);
+        UsedSocket=nullptr;
+    }
+    if (bRolled && Tile->bRollContact && Tile->Surface->Circuit==EPBCircuit::Switch)
+        ChangePhase();
+    else if (bRolled && Tile->bRollContact && Tile->Surface->Circuit!=EPBCircuit::Beacon)
+    {
+        Lit.Add(Tile);
+        Tile->DisplayCircuit(true);
+    }
+    if (Tile->Surface->Circuit == EPBCircuit::Fuse)
+    {
+        Spent.Add(Tile);
+        Tile->DisplayCircuit(true);
+    }
+}
+
+void APBRoom::ChangePhase()
+{
+    bAmber = !bAmber;
+    for (const auto& Pair : Tiles)
+    {
+        const auto Gate = Pair.Value->Surface->Circuit;
+        if (Gate == EPBCircuit::BlueGate || Gate == EPBCircuit::AmberGate)
+            Pair.Value->DisplayCircuit(CanEnter(Pair.Value));
+    }
+}
+
+void APBRoom::DockCircuit(APBTile* Tile)
+{
+    if (!Tile || Tile == LastDock) return;
+    LastDock = Tile;
+    const auto CircuitType = Tile->Surface->Circuit;
+    if (CircuitType==EPBCircuit::Switch && !Tile->bRollContact) ChangePhase();
+    const int32 Number = int32(CircuitType)-int32(EPBCircuit::First)+1;
+    if (CircuitType == EPBCircuit::Beacon || (CircuitType >= EPBCircuit::First && Number == NextMark))
+    {
+        if (CircuitType==EPBCircuit::Beacon && !Lit.Contains(Tile))
+        {
+            --RemainingBeacons;
+            if (ExitUnlocked()) ExitTile->DisplayLift(true);
+        }
+        if (CircuitType >= EPBCircuit::First) ++NextMark;
+        Lit.Add(Tile);
+        Tile->DisplayCircuit(true);
+    }
+}
+
+FString APBRoom::CircuitStatus() const
+{
+    FString Status;
+    if (BeaconCount) Status=FString::Printf(TEXT("信标 %d/%d · %s"),BeaconCount-RemainingBeacons,BeaconCount,
+        ExitUnlocked() ? TEXT("电梯就绪") : TEXT("电梯锁定"));
+    else if (Targets) Status=FString::Printf(TEXT("选做巡检 %d / %d"),Lit.Num(),Targets);
+    if (bHasGates) Status += bAmber ? TEXT("   琥珀门 A 开") : TEXT("   蓝门 B 开");
+    return Status;
+}
+
+bool APBRoom::HasNextFloor() const
+{
+    if (!Campaign) return false;
+    const int32 Index = Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){ return F.FloorId == FloorId; });
+    return Index != INDEX_NONE && Campaign->Floors.IsValidIndex(Index+1)
+        && (!bHard || GetGameInstance()->GetSubsystem<UPBInventory>()->CanPlay(*Campaign,Index+1,true));
+}
+

@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "title": "02  冰上多一格",
+  "hint": "去程滑过加号保住蓝门供电。取灯掉头后，逐格推进停在加号上，打开起点背后的琥珀门。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/AmberGate.AmberGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Workshop.Workshop",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}

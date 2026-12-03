@@ -1,0 +1,53 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "World/PBRoom.h"
+#include "PBInventory.generated.h"
+
+USTRUCT()
+struct FPBItem
+{
+    GENERATED_BODY()
+    UPROPERTY() TSubclassOf<UPBModule> Type;
+    int32 Face = INDEX_NONE;
+    int32 MountTurns = 0;
+    double ReadyAt = 0.;
+    const UPBModule* Spec() const { return Type.GetDefaultObject(); }
+};
+
+UCLASS()
+class PUSHBOX_API UPBInventory : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    bool Cleared(FName Id,bool Hard) const;
+    bool CanPlay(const UPBCampaign& Campaign,int32 Index,bool Hard) const;
+    bool AllOpen() const { return bAllOpen; }
+    void ToggleAll();
+    void Arrive(const APBRoom& Room);
+    FString CollectExit(const APBRoom& Room);
+    void RestoreEntry();
+    void PrepareSelection();
+    void RememberFloor(FName Id) const;
+    FName RememberedFloor(bool Hard) const;
+    bool Fit(int32 Item, int32 Face);
+    void Align(int32 Item,int32 Turns) { Owned[Item].MountTurns=(Turns%4+4)%4; }
+    int32 OnFace(int32 Face) const;
+    const TArray<FPBItem>& Items() const { return Owned; }
+    void SetReadyAt(int32 Item, double Time) { Owned[Item].ReadyAt = Time; }
+    FQuat Orientation = FQuat::Identity;
+private:
+    TSet<FName> NormalWins, HardWins;
+    bool bAllOpen=false;
+    void SaveProgress() const;
+    UPROPERTY() TArray<FPBItem> Owned;
+    TSet<FName> Claimed;
+    TArray<int32> EntryFaces;
+    TArray<int32> EntryTurns;
+    bool bHard = false;
+    FString Grant(const TArray<FPBGrant>& Grants);
+    FQuat EntryOrientation = FQuat::Identity;
+};
+

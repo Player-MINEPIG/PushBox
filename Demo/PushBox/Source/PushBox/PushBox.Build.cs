@@ -7,13 +7,17 @@ public class PushBox : ModuleRules
 	public PushBox(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PrivateIncludePaths.Add(ModuleDirectory);
+		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "Slate", "Json", "AssetRegistry" });
+		// Keep raw board JSON outside Content so the editor never imports it as a DataTable.
+		RuntimeDependencies.Add("$(ProjectDir)/Design/Boards/*.json", StagedFileType.UFS);
+		if (Target.Type == TargetType.Game && Target.Configuration == UnrealTargetConfiguration.Development)
+		{
+			RuntimeDependencies.Add("$(ProjectDir)/Design/Course.json", StagedFileType.NonUFS);
+		}
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] {  });
-
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
