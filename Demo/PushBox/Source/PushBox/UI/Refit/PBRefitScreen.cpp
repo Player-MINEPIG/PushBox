@@ -46,7 +46,7 @@ void APBHUD::RefitMap(const APBBox& Box)
         S={Width*.78,Height*.86};
         P=(FVector2D(Width,Height)-S)*.5;
     }
-    if (Large) Panel(P.X,P.Y,S.X,S.Y,Steel);
+    if (Large) ActivePage->Panel(P,S,Steel,false,false);
     Hit(P.X,P.Y,S.X,S.Y,EAction::Map);
     const FVector2D Center=P+S*.5-FVector2D(0,11);
     const float Font=Large ? 1.1f : .78f;
@@ -61,7 +61,7 @@ void APBHUD::RefitMap(const APBBox& Box)
     }
     Label(Large ? TEXT("点击或 Esc 收起") : TEXT("点击放大"),Center.X+(Large ? 115 : 0),P.Y+S.Y-14,.8,Subtle,true);
 
-    // In world space +Y is north and -X is east.
+    // In world space -Y is north and +X is east.
     FBox2D Bounds(ForceInit);
     for (const auto& Pair:Room.MapTiles()) Bounds+=FVector2D(Pair.Key);
     if (!Bounds.bIsValid) return;
@@ -71,13 +71,13 @@ void APBHUD::RefitMap(const APBBox& Box)
     const double Side=Pitch*.9;
     for (const auto& Pair:Room.MapTiles())
     {
-        const FVector2D At=Center+(Bounds.GetCenter()-FVector2D(Pair.Key))*Pitch;
+        const FVector2D At=Center+(FVector2D(Pair.Key)-Bounds.GetCenter())*Pitch;
         const APBTile* Tile=Pair.Value;
         const FLinearColor Color=Tile==Room.ExitTile ? ActivePage->ExitColor :
             (Tile->Surface ? Tile->Surface->Color : Steel);
         Rect(At.X-Side*.5,At.Y-Side*.5,Side,Side,Color);
     }
-    const FVector2D Here=Center+(Bounds.GetCenter()-FVector2D(APBRoom::Grid(Box.GetActorLocation())))*Pitch;
+    const FVector2D Here=Center+(FVector2D(APBRoom::Grid(Box.GetActorLocation()))-Bounds.GetCenter())*Pitch;
     const double Marker=FMath::Clamp(Pitch*.46,5.,22.);
     ActivePage->Image(Here-FVector2D(Marker+3,Marker+3)*.5,{Marker+3,Marker+3},FLinearColor::Black,nullptr,45);
     ActivePage->Image(Here-FVector2D(Marker,Marker)*.5,{Marker,Marker},ActivePage->PlayerColor,nullptr,45);

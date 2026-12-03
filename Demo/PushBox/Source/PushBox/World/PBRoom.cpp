@@ -145,7 +145,6 @@ FString FPBTileEntry::Name() const
     if (bSocket && bRoll) return TEXT("@ 转座 · R 滚压触点");
     if (bSocket) return TEXT("@ 回转盘转座");
     if (bRoll) return TEXT("R 滚压触点");
-    if (Surface->Trait==EPBDeckTrait::Reverse && Surface->Label.ToString()==TEXT("顺时针转座")) return TEXT("逆时针转座");
     return Surface->Label.ToString();
 }
 
@@ -154,8 +153,6 @@ FString FPBTileEntry::Instructions() const
     FString Terrain=Surface->Description.ToString();
     if (Surface->GetFName()==TEXT("LiftExit"))
         Terrain=TEXT("金色电梯接触即离站。带星标的楼层要先点亮全部信标。\n灰色电梯上显示 *，可以借道。");
-    else if (Surface->Trait==EPBDeckTrait::Reverse)
-        Terrain.ReplaceInline(TEXT("东转南"),TEXT("西转南"));
     else if (Surface->GetFName()==TEXT("Ice"))
         Terrain=TEXT("冰面摩擦小，点火后会滑得更远。\n停稳后，贴地的翻滚器可以沿箭头方向翻滚。\n如果落点悬空，方块会掉下去。");
     else if (Surface->Circuit==EPBCircuit::Beacon)

@@ -10,6 +10,7 @@
 #include "UnrealClient.h"
 #include "Player/PBBox.h"
 #include "UI/PBHUD.h"
+#include "Tests/PBWidgetTest.h"
 
 namespace
 {
@@ -51,7 +52,7 @@ namespace
                 {
                     Capture(TEXT("PauseWithoutGuide"));
                 }
-                else if (Step==-16) Test.TestTrue(TEXT("Open guide from pause menu"),Click(0,-66));
+                else if (Step==-16) Test.TestTrue(TEXT("Open guide from pause menu"),PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_Guide")));
                 else if (Step==-15)
                 {
                     Capture(TEXT("RequestedGuide"));
@@ -114,7 +115,7 @@ namespace
                 }
                 else if (Step==-1) Test.TestTrue(TEXT("E control reverses the orbit"),FMath::Abs(Box->CameraYaw()-OriginalYaw)<12.);
                 else if (Step==0) HUD->Back();
-                else if (Step==1) Click(95,89);
+                else if (Step==1) Test.TestTrue(TEXT("Open floor directory"),PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_Floors")));
                 else if (Step==2) HUD->Click(FVector2D(W-453*Scale,42*Scale),*Box);
                 else if (Step>=3 && Step<=6) Click(339,195);
                 else if (Step<11) NextClick=Now;

@@ -71,7 +71,7 @@ template<class T> T* UPBScreen::Acquire(TArray<T*>& Pool,int32& Count)
     return W;
 }
 
-void UPBScreen::Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool Lit)
+void UPBScreen::Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool Lit,bool AllowAngle)
 {
     auto* W=Acquire(Panels,UsedPanels);
     auto* S=CastChecked<UCanvasPanelSlot>(W->Slot);
@@ -81,6 +81,12 @@ void UPBScreen::Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool L
     {
         W->SetBrush(PanelBrush);
         W->SynchronizeProperties();
+    }
+    const bool Angled=bAngledPanels && AllowAngle;
+    if (W->bAngled!=Angled)
+    {
+        W->bAngled=Angled;
+        W->InvalidateLayoutAndVolatility();
     }
     W->Style(Edge,PanelFill,Lit);
 }

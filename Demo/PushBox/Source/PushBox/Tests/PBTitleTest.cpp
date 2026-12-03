@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/PBBox.h"
 #include "UI/PBHUD.h"
+#include "Tests/PBWidgetTest.h"
 #include "UnrealClient.h"
 
 namespace
@@ -82,15 +83,20 @@ namespace
                     if (FParse::Param(FCommandLine::Get(),TEXT("CampaignPreview"))) FScreenshotRequest::RequestScreenshot(TEXT("VisibleRollerReward"),true,false);
                     break;
                 case 11:
-                    Test.TestEqual(TEXT("Positive X is west"),Box->FaceName(0),FString(TEXT("西")));
-                    Test.TestEqual(TEXT("Negative X is east"),Box->FaceName(1),FString(TEXT("东")));
+                {
+                    Test.TestEqual(TEXT("Positive X is east"),Box->FaceName(0),FString(TEXT("东")));
+                    Test.TestEqual(TEXT("Negative X is west"),Box->FaceName(1),FString(TEXT("西")));
+                    Test.TestEqual(TEXT("Negative Y is north"),Box->FaceName(3),FString(TEXT("北")));
+                    const FVector North=FRotator(-40,Box->CameraYaw(),0).UnrotateVector(APBBox::Normal(3));
+                    Test.TestTrue(TEXT("North projects to upper left at startup"),North.Y<0 && North.Z>0);
                     HUD->OpenRefit();
                     break;
+                }
                 case 12:
                     if (FParse::Param(FCommandLine::Get(),TEXT("CampaignPreview"))) FScreenshotRequest::RequestScreenshot(TEXT("RefitMap"),true,false);
                     break;
                 case 13:
-                    HUD->Click(FVector2D(96*S,130*S),*Box);
+                    Test.TestTrue(TEXT("Click map preview"),PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_Map")));
                     Test.TestTrue(TEXT("Map opens"),HUD->IsMapExpanded());
                     break;
                 case 14:
@@ -102,7 +108,7 @@ namespace
                     HUD->Back();
                     break;
                 case 16: if (HUD->IsRefitting()) return false; HUD->Back(); break;
-                case 17: HUD->Click(FVector2D(W*.5-90*S,H*.5+187*S),*Box); break;
+                case 17: Test.TestTrue(TEXT("Return to title"),PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_Title"))); break;
                 case 18:
                     if (!Box->IsTitle()) return false;
                     return true;

@@ -8,7 +8,7 @@ namespace PBFlightReplay
 {
 inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<FJsonValue>>& Actions)
 {
-    static const TCHAR* Names[]={TEXT("西"),TEXT("北"),TEXT("东"),TEXT("南")};
+    static const TCHAR* Names[]={TEXT("东"),TEXT("南"),TEXT("西"),TEXT("北")};
     static const FIntPoint Vectors[]={{1,0},{0,1},{-1,0},{0,-1}};
     auto Tick=[&](int32 Count){ for (int32 I=0;I<Count;++I) Box.Tick(1.f/120.f); };
     auto Fit=[&](int32 Item,const TCHAR* Side) -> int32

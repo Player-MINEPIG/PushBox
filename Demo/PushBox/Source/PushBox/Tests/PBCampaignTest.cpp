@@ -102,7 +102,7 @@ namespace
                 Test.TestTrue(TEXT("Downward exhaust lifts one tile"),Box->GetActorLocation().Z>140.);
                 Advance(150);
                 Test.TestTrue(TEXT("Lands on start"),At(0,0));
-                FitWorld(0,TEXT("西"));
+                FitWorld(0,TEXT("东"));
                 const int32 LeftFaces[]={1,3,0,2}, RightFaces[]={2,1,3,0};
                 for (int32 Angle=0;Angle<4;++Angle)
                 {
@@ -124,9 +124,9 @@ namespace
                     SawDropIn |= Box->Phase()==EPBPhase::DropIn && Box->GetActorLocation().Z>200 && Box->GetActorLocation().Size2D()<1;
                 }
                 Test.TestTrue(TEXT("Returns from overhead preserving fitted face and cooldown deadline"),
-                    SawDropIn && At(0,0) && Box->FaceName(Box->Inventory()->Items()[0].Face)==TEXT("西") &&
+                    SawDropIn && At(0,0) && Box->FaceName(Box->Inventory()->Items()[0].Face)==TEXT("东") &&
                     ReadyBefore==Box->Inventory()->Items()[0].ReadyAt);
-                FitWorld(0,TEXT("东"));
+                FitWorld(0,TEXT("西"));
                 Box->Fire(0);
                 Box->Fire(0);
                 auto* Case=CastChecked<UStaticMeshComponent>(Box->GetDefaultSubobjectByName(TEXT("Case")));
@@ -144,7 +144,7 @@ namespace
                 Test.TestTrue(TEXT("Pinned base: crown overshoots then rebounds twice"),Ahead>5.f && Behind < -1.f && SecondForward>.8f);
                 Test.TestTrue(TEXT("One cooldown impulse travels one cell"),At(1,0));
                 const int32 OldFace=Box->Inventory()->Items()[0].Face;
-                FitWorld(0,TEXT("南"));
+                FitWorld(0,TEXT("北"));
                 Test.TestEqual(TEXT("Refitting rejected away from station"),Box->Inventory()->Items()[0].Face,OldFace);
                 Box->Fire(0);
                 Advance(165);
@@ -154,7 +154,7 @@ namespace
             if (Stage==3)
             {
                 Test.TestEqual(TEXT("Previous lift delivered a loose roller"),Box->Inventory()->Items()[1].Face,INDEX_NONE);
-                FitWorld(1,TEXT("西"));
+                FitWorld(1,TEXT("东"));
                 auto* HUD=CastChecked<APBHUD>(Box->GetWorld()->GetFirstPlayerController()->GetHUD());
                 HUD->OpenRefit();
                 Advance(100);
@@ -175,7 +175,7 @@ namespace
                 Advance(8);
                 Test.TestTrue(TEXT("A side-mounted roller spins without floor contact"),
                     Drum->GetStaticMesh() && !Rest.Equals(Drum->GetRelativeRotation().Quaternion(),.01) && At(0,0) &&
-                    Box->FaceName(1)==TEXT("东") && Box->Feedback().StartsWith(TEXT("滚筒空转")));
+                    Box->FaceName(1)==TEXT("西") && Box->Feedback().StartsWith(TEXT("滚筒空转")));
                 Advance(100);
                 const FQuat Stopped=Drum->GetRelativeRotation().Quaternion();
                 Advance(40);
@@ -183,13 +183,13 @@ namespace
                     Stopped.Equals(Drum->GetRelativeRotation().Quaternion(),.001) && At(0,0));
                 Box->Restart();
                 Advance(120);
-                FitWorld(0,TEXT("东"));
+                FitWorld(0,TEXT("西"));
                 FitWorld(1,TEXT("下"));
                 const int32 Mount=Box->Inventory()->Items()[1].Face;
                 for (int32 T=0;T<4;++T)
                 {
                     Box->AlignRoller(1,T);
-                    if (Box->RollerHeading(Mount,T)==TEXT("北")) break;
+                    if (Box->RollerHeading(Mount,T)==TEXT("南")) break;
                 }
                 Box->Fire(1);
                 Advance(18);
@@ -201,10 +201,10 @@ namespace
                 Test.TestTrue(TEXT("Falling returns to the launch pad"),At(0,0));
                 Box->Restart();
                 Advance(125);
-                FitWorld(0,TEXT("东"));
+                FitWorld(0,TEXT("西"));
                 FitWorld(1,TEXT("下"));
                 for (int32 T=0;T<4;++T)
-                    if (Box->RollerHeading(Mount,T)==TEXT("北")) Box->AlignRoller(1,T);
+                    if (Box->RollerHeading(Mount,T)==TEXT("南")) Box->AlignRoller(1,T);
                 Box->Fire(0);
                 Advance(135);
                 Test.TestTrue(TEXT("Approach the bend"),At(1,0));
@@ -219,7 +219,7 @@ namespace
             }
             if (Stage==1)
             {
-                FitWorld(0,TEXT("东"));
+                FitWorld(0,TEXT("西"));
                 Box->Fire(0); Advance(290);
                 Test.TestTrue(TEXT("Ice preserves speed for two cells"),At(2,0));
                 Box->Fire(0); Advance(350);
@@ -257,7 +257,7 @@ namespace
                 {
                     const auto* Magnet=GetDefault<UPBMagnet>();
                     Test.TestTrue(TEXT("Magnet has its own art"),Magnet->FaceMesh && Magnet->Sprite);
-                    FitWorld(4,TEXT("东"));
+                    FitWorld(4,TEXT("西"));
                     Box->Fire(4); Advance(150);
                     Test.TestTrue(TEXT("No anchor behind the launch pad"),At(0,0));
                 }
@@ -278,16 +278,16 @@ namespace
                     const FVector Turned=Box->FaceNormal(0);
                     Box->Fire(2); Advance(35);
                     Test.TestTrue(TEXT("Second pulse at launch socket is rejected"),Box->FaceNormal(0).Equals(Turned,.01));
-                    FitWorld(0,TEXT("东"));
-                    for (int I=0;I<6;++I) { Box->Fire(0); Advance(165); }
                     FitWorld(0,TEXT("西"));
+                    for (int I=0;I<6;++I) { Box->Fire(0); Advance(165); }
+                    FitWorld(0,TEXT("东"));
                     for (int I=0;I<6;++I) { Box->Fire(0); Advance(165); }
                     Test.TestTrue(TEXT("Returned to original launch socket"),At(0,0));
                     Box->Fire(2); Advance(35);
                     Test.TestFalse(TEXT("Re-entered socket can rotate again"),Box->FaceNormal(0).Equals(Turned,.01));
                     Box->Restart(); Advance(125);
                 }
-                FitWorld(0,TEXT("东"));
+                FitWorld(0,TEXT("西"));
                 if (Stage>=6) FitWorld(2,TEXT("下"));
                 if (Stage==4)
                 {
@@ -295,7 +295,7 @@ namespace
                     FitWorld(1,TEXT("下"));
                     const int32 Face=Box->Inventory()->Items()[1].Face;
                     for (int32 T=0;T<4;++T)
-                        if (Box->RollerHeading(Face,T)==TEXT("西")) Box->AlignRoller(1,T);
+                        if (Box->RollerHeading(Face,T)==TEXT("东")) Box->AlignRoller(1,T);
                     Box->Fire(1); Advance(165);
                     Test.TestTrue(TEXT("Roll out lights the blind alley"),At(1,0) && Box->Floor()->ExitUnlocked());
                     Box->Fire(0); Advance(165);
@@ -351,7 +351,7 @@ namespace
                 {
                     Box->Fire(0); Advance(165);
                     Test.TestTrue(TEXT("Dark amber gate returns the pawn to its approach"),At(1,0));
-                    FitWorld(0,TEXT("西"));
+                    FitWorld(0,TEXT("东"));
                     Box->Fire(0); Advance(165);
                     Test.TestTrue(TEXT("Pushing onto R+ preserves blue even after docking"),
                         At(0,0) && !Box->Floor()->CanEnter(Box->Floor()->At({2,0})));
@@ -362,11 +362,11 @@ namespace
                     auto Prepare=[&]()
                     {
                         Box->Restart(); Advance(125);
-                        FitWorld(0,TEXT("东"));
+                        FitWorld(0,TEXT("西"));
                         FitWorld(1,TEXT("下"));
                         const int32 Face=Box->Inventory()->Items()[1].Face;
                         for (int32 T=0;T<4;++T)
-                            if (Box->RollerHeading(Face,T)==TEXT("北")) Box->AlignRoller(1,T);
+                            if (Box->RollerHeading(Face,T)==TEXT("南")) Box->AlignRoller(1,T);
                     };
                     int32 First[2]={999,999},Last[2]={-1,-1},Hits[2]={0,0};
                     for (int32 Delay=91;Delay<=210;++Delay)

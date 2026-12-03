@@ -612,7 +612,7 @@ const UPBSurface* APBBox::SurfaceHere() const
 
 const TCHAR* APBBox::DirectionName(int32 Axis)
 {
-    static const TCHAR* Names[]={TEXT("西"),TEXT("东"),TEXT("北"),TEXT("南"),TEXT("上"),TEXT("下")};
+    static const TCHAR* Names[]={TEXT("东"),TEXT("西"),TEXT("南"),TEXT("北"),TEXT("上"),TEXT("下")};
     return Names[Axis];
 }
 

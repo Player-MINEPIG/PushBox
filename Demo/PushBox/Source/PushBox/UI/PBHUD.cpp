@@ -70,7 +70,7 @@ void APBHUD::Compass(const APBBox& Box,float X,float Y)
     {
         const FVector Axis=APBBox::Normal(I);
         const FVector2D Dir=FVector2D(Axis.Dot(Right),-Axis.Dot(Up)).GetSafeNormal();
-        const FLinearColor Tint=I==2 ? Cyan : FLinearColor(.76,.86,.91);
+        const FLinearColor Tint=Axis.Y<-.5 ? Cyan : FLinearColor(.76,.86,.91);
         Arrow(Center+Dir*6,Center+Dir*29,Tint);
         const FVector2D Pos=Center+Dir*43;
         Label(APBBox::DirectionName(I),Pos.X,Pos.Y,.94,Tint,true);
@@ -244,7 +244,7 @@ void APBHUD::Guide(const APBBox& Box)
     const auto& Room=*Box.Floor();
     FString Hint=Room.Hint.ToString();
     if (!Room.bHard && Room.FloorId==TEXT("01_Ignition"))
-        Hint=TEXT("在起点点击「改装组件」，把推进器装到东面。\n按对应方向键或点击方向按钮，向金色电梯推进。");
+        Hint=TEXT("在起点点击「改装组件」，把推进器装到西面。\n按对应方向键或点击方向按钮，向金色电梯推进。");
     TArray<FString> Lines;
     Hint.ParseIntoArrayLines(Lines,true);
     TArray<FString> Rows;
@@ -365,6 +365,7 @@ void APBHUD::ShowScreen(FName Name,int32 Order)
     }
     VisiblePages.Add(Name);
     ActivePage=Page;
+    ActivePage->bAngledPanels=Name!=TEXT("Menu") && Name!=TEXT("Guide") && Name!=TEXT("Title");
     const float Units=Scale/UWidgetLayoutLibrary::GetViewportScale(this);
     ActivePage->SetVisibility(ESlateVisibility::HitTestInvisible);
     ActivePage->BeginFrame({Width,Height},Units);
@@ -373,7 +374,7 @@ void APBHUD::ShowScreen(FName Name,int32 Order)
 void APBHUD::HitPlate(const UPBPlate* Frame,FVector2D P,FVector2D S,EAction Action,int32 Value)
 {
     Buttons.Add({FBox2D(P*Scale,(P+S)*Scale),Action,Value,
-                 Frame && Frame->UsesFrame() ? UPBPlate::Slant(S.Y)*Scale : 0.f});
+                 Frame ? Frame->Cut(S.Y)*Scale : 0.f});
 }
 
 void APBHUD::Control(FName Name,EAction Action,int32 Value)

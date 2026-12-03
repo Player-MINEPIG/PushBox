@@ -15,6 +15,8 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Frame") FLinearColor Face=FLinearColor(.018,.044,.063);
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Frame") FLinearColor Recess=FLinearColor(.006,.014,.026);
 
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Frame") bool bAngled=true;
+    float Cut(float Height) const { return bAngled && UsesFrame() ? Slant(Height) : 0.f; }
     static float Slant(float Height) { return FMath::Min(17.f,.26f*Height); }
     bool UsesFrame() const { return bFrame && !Background.GetResourceObject(); }
     void Style(FLinearColor InEdge,FLinearColor InFace,bool Lit);

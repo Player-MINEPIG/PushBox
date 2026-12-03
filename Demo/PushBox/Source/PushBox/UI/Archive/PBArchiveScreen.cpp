@@ -9,17 +9,8 @@
 void APBHUD::Rail(UTexture2D* Strip,float X,float Y,float W,float H)
 {
     if (!Strip) return;
-    const float Cap=FMath::Min(W*.19f,H*1.7f);
-    auto DrawPart=[&](float Left,float Span,float U,float UW) {
-        ActivePage->Image({Left,Y},{Span,H},FLinearColor::White,Strip,0,U,UW);
-    };
-    const float Post=FMath::Min(14.f,W*.15f);
-    DrawPart(X+Post,W-Post-Cap,.059,.792);
-    DrawPart(X+W-Cap,Cap,.91,.09);
-    // The cap and upright share a machined outside edge and a continuous highlight.
-    Rect(X,Y,Post,H,FLinearColor(.044,.13,.19));
-    Rect(X+3,Y,3,H,FLinearColor(.23,.82,.85));
-    Rect(X+Post-2,Y,2,H,FLinearColor(.082,.24,.29));
+    // Sample only the straight section. Both ends meet the same continuous side posts.
+    ActivePage->Image({X,Y},{W,H},FLinearColor::White,Strip,0,.059,.792);
 }
 
 void APBHUD::OpenArchive()
@@ -136,29 +127,30 @@ void APBHUD::Archive()
     const float W=Right-X,H=FMath::Lerp(float(ArchiveOrigin.GetSize().Y),Height,Down);
     const FLinearColor Screen(.004,.009,.026),Metal(.044,.13,.19),Light(.23,.82,.85),Ink(.78,.85,.87);
     Rect(X,Top,W,H,Screen);
-    Rect(X,Top,W,3,Light);
-    Rect(X,Top+H-3,W,3,Metal);
-    // The travelling spindle reaches the left edge before the flexible screen drops.
-    Rect(X,Top,14,H,Metal);
-    Rect(X+3,Top,3,H,Light);
-    Rect(X+12,Top,2,H,FLinearColor(.082,.24,.29));
-    Rect(Right-8,Top,8,H,Metal);
-    const float RailH=FMath::Lerp(9.f,21.f,Down);
-    Rail(RailTop,X,Top,W,RailH);
-    Rail(RailBottom,X,Top+H-RailH,W,RailH);
+    const float Post=FMath::Min(14.f,W*.15f);
+    const float RailH=FMath::Min(H*.5f,FMath::Lerp(9.f,21.f,Down));
+    Rail(RailTop,X+Post,Top,W-2*Post,RailH);
+    Rail(RailBottom,X+Post,Top+H-RailH,W-2*Post,RailH);
+    for (bool LeftSide : {true,false})
+    {
+        const float Side=LeftSide ? X : Right-Post;
+        Rect(Side,Top,Post,H,Metal);
+        Rect(Side+(LeftSide ? 3 : Post-6),Top,3,H,Light);
+        Rect(Side+(LeftSide ? Post-2 : 0),Top,2,H,FLinearColor(.082,.24,.29));
+    }
     if (Unroll<.95f)
     {
         for (float Y=Top+14;Y<Top+H-5;Y+=14) Rect(X+7,Y,5,2,Ink);
         Label(TEXT("地块与组件图鉴"),X+W*.5,Top+H*.5,.94,Light,true);
         return;
     }
-    const float Left=49, Divider=Width*.53f, Y0=104, Y1=Height-98;
+    const float Left=42, Divider=Width*.53f, Y0=104, Y1=Height-98;
     Label(TEXT("轨道设施图鉴"),(Left+Divider-18)*.5,49,1.55,Light,true);
     Control(TEXT("Slot_Tiles"),EAction::Group);
     Control(TEXT("Slot_Modules"),EAction::Group,1);
     // The close control shares the same reverse animation as Escape.
     Control(TEXT("Slot_Close"),EAction::CloseArchive);
-    Rect(Left,80,Width-Left-42,1,Metal);
+    Rect(Left,80,Width-2*Left,1,Metal);
     for (float X0=Left;X0<Divider-18;X0+=28) Rect(X0,Y0,1,Y1-Y0,FLinearColor(.029,.075,.091));
     for (float Y=Y0;Y<Y1;Y+=28) Rect(Left,Y,Divider-18-Left,1,FLinearColor(.029,.075,.091));
     Rect(Divider,Y0,1,Y1-Y0,Metal);
@@ -177,7 +169,7 @@ void APBHUD::Archive()
     if (Preview && Preview->Image())
         ActivePage->Image({Left+(Divider-Left-18-Size)/2,(Y0+Y1-Size)/2},{Size,Size},FLinearColor::White,Preview->Image());
     const FLinearColor Tint=Module ? Module->Style().Color : Light;
-    const float TX=(Divider+Width-32)*.5,TY=Y0+73;
+    const float TX=(Divider+Width-Left)*.5,TY=Y0+73;
     Label(Module ? TEXT("组件  /  ")+Module->Style().Label : TEXT("地块"),TX,TY,1,Tint,true);
     Label(Module ? Module->Label.ToString() : Surface->Name(),TX,TY+55,2.15,FLinearColor::White,true);
     Rect(TX-31,TY+102,62,3,Tint);
@@ -194,7 +186,7 @@ void APBHUD::Archive()
             Label(Paragraph.Mid(Start,Chars),TX,RowY,1.12,Ink,true);
             RowY+=LineHeight;
         }
-    Rect(Left,Y1+16,Width-Left-42,1,Metal);
+    Rect(Left,Y1+16,Width-2*Left,1,Metal);
     Button(Left,Height-63,99,35,TEXT("上一项"),EAction::Page,-1);
     Label(FString::Printf(TEXT("%02d  /  %02d"),Entry+1,GroupIndex==0 ? Surfaces.Num() : Modules.Num()),Left+162,Height-45.5,1,Light,true);
     Button(Left+224,Height-63,99,35,TEXT("下一项"),EAction::Page,1);

@@ -17,7 +17,8 @@ public:
     void FinishFrame();
     bool Region(FName Name,FVector2D& Position,FVector2D& Size,bool Show=true);
     bool Place(FName Name,FVector2D& Position,FVector2D& Size,bool Show=true);
-    void Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool Lit);
+    bool bAngledPanels=true;
+    void Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool Lit,bool AllowAngle=true);
     void Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObject* Resource=nullptr,float Angle=0,float U=0,float UW=1);
     void Text(const FString& Value,FVector2D Position,float Size,FLinearColor Tint,FVector2D Alignment);
 private:

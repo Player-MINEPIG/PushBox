@@ -28,7 +28,7 @@ namespace
             if (Plate && Plate->UsesFrame())
             {
                 const FVector2f Size(G.GetLocalSize());
-                const float W=Size.X,H=Size.Y,S=UPBPlate::Slant(H);
+                const float W=Size.X,H=Size.Y,S=Plate->Cut(H);
                 const FLinearColor Tint=Style.GetColorAndOpacityTint()*Plate->GetBrushColor();
                 const auto& Transform=G.GetAccumulatedRenderTransform();
                 TArray<FSlateVertex> Vertices;
