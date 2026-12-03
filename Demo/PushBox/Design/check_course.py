@@ -7,14 +7,14 @@ from paired_course import generate, LESSONS, ROOT, ROLLER_FLOOR, GYRO_FLOOR, VAU
 D = (1,1j,-1,-1j)
 # A pass must contain these ordered events, with arbitrary moves in between.
 # d = dark lift, U = roll carrying an upward foot, H = transverse roll,
-# V = transverse jump, c = pivot at the central junction of room 13.
+# V = transverse jump, c = pivot on a previously used socket.
 CHECKS = [
     ("PP","MS"), ("III","gb*+a"), ("!","g!b"), ("PR","*H*"),
-    ("*S","b*b+"), ("IIIR","IIIH*P"), ("Y","*YYY"), ("IIIRY","bM+IIIRYb"),
-    ("*x*","RSx*Y"), ("b*+a*","b*YY+a*"),
+    ("*S","b*b+"), ("IIIR","IIIH*P"), ("Y","Y**Yc"), ("IIIRY","bM+IIIRYb"),
+    ("*x*","H*YYx*"), ("b*+a*","b*YY+a*"),
     ("g","+Ya*aga"), ("xM+MxYa","xbM+Mx*Ya"), ("M*Mc","Mb*MbHc"),
-    ("RYY","*RH*YY"), ("Tr","bHbMTr"), ("IH!","IHYIII!Yb"),
-    ("J","JYJ*YJ"), ("J*J","V*J"), ("PVxP","Y*VxP"), ("Q","JYQ"),
+    ("RYY","+HYa*+Yb"), ("Tr","bHbMTr"), ("IH!","IHYIII!Yb"),
+    ("J","JYJ*YJ"), ("J*J","bV+YY*Ja"), ("PVxP","Y*VxP"), ("Q","JYQ"),
     ("QC~~B","QCQ~~B"), ("UJQ","UYJQ"), ("J*+Q*","+Ja*+bQ*"),
     ("*J+a*!Y","*V+a*!Y"), ("Jx*YQJx","UHJx*YQJx"),
 ]
@@ -126,12 +126,39 @@ DOCKED = {
 }
 
 
+# Each prefix must be playable yet leave no winning continuation, even
+# allowing any matching equipment. Use settled moves on these plain decks.
+TRAPS = {
+    7: "P. P. P. P* PC YP. PC YP. P. Pd",  # shortcut reaches a dark lift
+    9: "P. Px",                           # spent the only return bridge
+    14: "P. PC RH+",                      # early roll closes the adjacent blue gate
+    18: "Pb JVx P. P+ P. YP. P. YP. P* JV.",  # jump one lane too soon
+}
+
+
+def check_trap(n,plan):
+    start,edges,wins = graph(n,plan,allow_glide=False)
+    states = {start}
+    for event in TRAPS[n].split():
+        states = {dst for src in states for label,dst in edges[src] if label==event}
+        assert states,(n,"unreachable mistake",event)
+    queue = deque(states)
+    while queue:
+        src = queue.popleft()
+        assert src not in wins,(n,"mistake has a recovery")
+        for _,dst in edges[src]:
+            if dst not in states:
+                states.add(dst)
+                queue.append(dst)
+
+
 def verify(rows):
     profiles={}
     patterns=sorted({p for pair in CHECKS for p in pair})
     results=[]
     for row,(base,extra) in zip(rows,CHECKS,strict=True):
         n=row["n"]
+        if n in TRAPS: check_trap(n,row["hard"])
         normal=set()
         sizes=[]
         for mode in ("normal","hard"):

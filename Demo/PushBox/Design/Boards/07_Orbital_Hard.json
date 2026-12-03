@@ -1,7 +1,7 @@
 {
   "version": 1,
   "title": "07  转座试车",
-  "hint": "回转盘贴住转座，转一次让喷口对准出口。\n第一个转座通向近路，却会错过右侧信标。直行绕到上方，从背面穿回路口。",
+  "hint": "先从电梯倒推。必须向西回到中央转座，才能再转向南。第一次从西侧进入就向北转，沿三个反向转座取灯。回来时同一转座又能用一次。",
   "sealGyro": false,
   "tiles": [
     {
@@ -14,7 +14,43 @@
       "roll": false
     },
     {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
       "x": 2,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
       "y": 1,
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
@@ -70,16 +106,16 @@
     {
       "x": 5,
       "y": 2,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
       "start": false,
       "exit": false,
-      "socket": true,
+      "socket": false,
       "roll": false
     },
     {
       "x": 2,
       "y": 3,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
       "start": false,
       "exit": false,
       "socket": false,
@@ -97,10 +133,10 @@
     {
       "x": 2,
       "y": 4,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
       "start": false,
       "exit": false,
-      "socket": true,
+      "socket": false,
       "roll": false
     },
     {
@@ -124,10 +160,10 @@
     {
       "x": 5,
       "y": 4,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
       "start": false,
       "exit": false,
-      "socket": true,
+      "socket": false,
       "roll": false
     }
   ],

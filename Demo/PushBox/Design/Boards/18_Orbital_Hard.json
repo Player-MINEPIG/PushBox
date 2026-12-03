@@ -1,24 +1,33 @@
 {
   "version": 1,
   "title": "18  原路跨回",
-  "hint": "先越过同一断口取灯，在远岸反装跨隙足，再跳回近岸。\n对岸工位偏离落点。给侧向推进留一个面，横跳后沿岸取灯，回工位同时反装脚掌和喷口。",
+  "hint": "先找回程落点。换相后蓝门会关闭，必须从更西侧跳回琥珀门。向东推进，脚掌朝北，从蓝门横跳。沿岸换相、转两次取灯，让脚掌朝南、推力朝西，再对准琥珀门起跳。",
   "sealGyro": false,
   "tiles": [
     {
-      "x": 0,
-      "y": 0,
-      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
-      "start": false,
-      "exit": true,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 1,
+      "x": 4,
       "y": 0,
       "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
       "start": true,
       "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
       "socket": false,
       "roll": false
     },
@@ -34,7 +43,61 @@
     {
       "x": 2,
       "y": 2,
-      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "surface": "/Game/PushBox/Surfaces/AmberGate.AmberGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Fuse.Fuse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": true,
+      "roll": false
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false,
       "socket": false,
@@ -42,11 +105,56 @@
     },
     {
       "x": 3,
-      "y": 2,
-      "surface": "/Game/PushBox/Surfaces/Workshop.Workshop",
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false,
       "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": true,
       "roll": false
     }
   ],

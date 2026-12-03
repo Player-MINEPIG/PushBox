@@ -1,11 +1,20 @@
 {
   "version": 1,
   "title": "09  熔丝留路",
-  "hint": "跨过单程桥就不能回来，先收齐近岸信标。\n近岸环路被拆掉了。用翻滚从死巷取灯返回，再换上回转盘过桥。",
+  "hint": "把中间的熔丝留给回程。在它西侧向北翻到平行通道，沿上排取灯。把盘预装在北面，翻完贴地，在东端连续右转两次，沿下排过桥取第二盏灯。",
   "sealGyro": false,
   "tiles": [
     {
       "x": 0,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
       "y": 0,
       "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
       "start": false,
@@ -14,18 +23,9 @@
       "roll": false
     },
     {
-      "x": 1,
-      "y": 0,
-      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
-      "start": true,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
       "x": 2,
       "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Fuse.Fuse",
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false,
       "socket": false,
@@ -34,8 +34,8 @@
     {
       "x": 3,
       "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
       "exit": false,
       "socket": false,
       "roll": false
@@ -43,7 +43,7 @@
     {
       "x": 4,
       "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false,
       "socket": false,
@@ -52,14 +52,32 @@
     {
       "x": 5,
       "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "surface": "/Game/PushBox/Surfaces/Fuse.Fuse",
       "start": false,
       "exit": false,
-      "socket": true,
+      "socket": false,
       "roll": false
     },
     {
-      "x": 5,
+      "x": 6,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
       "y": 1,
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
@@ -69,10 +87,28 @@
     },
     {
       "x": 5,
-      "y": 2,
-      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
       "start": false,
-      "exit": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
       "socket": false,
       "roll": false
     }

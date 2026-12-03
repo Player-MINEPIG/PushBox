@@ -1,102 +1,12 @@
 {
   "version": 1,
   "title": "14  翻面接盘",
-  "hint": "上下两侧都能翻上转座。先看终点需要从哪边进入，再选翻滚方向。把盘装在北面，经过中间的灯再向北翻。落地先直行取北侧的灯，绕到南侧后再向西进站。",
+  "hint": "第一次穿过反向转座时，底面仍是向北的滚筒。先去东侧换相，再翻上外侧转座，北面的盘随之贴地。转向穿琥珀门取灯，从北侧经过第二个加号恢复蓝相。回到先前的转座，向西穿过起点和蓝门。",
   "sealGyro": false,
   "tiles": [
     {
-      "x": 2,
-      "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
-      "exit": false,
-      "socket": true,
-      "roll": false
-    },
-    {
-      "x": 3,
-      "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 4,
-      "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
-      "start": false,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 5,
-      "y": 0,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
-      "exit": false,
-      "socket": true,
-      "roll": false
-    },
-    {
       "x": 0,
-      "y": 1,
-      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
-      "start": true,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 1,
-      "y": 1,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 2,
-      "y": 1,
-      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
-      "start": false,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 5,
-      "y": 1,
-      "surface": "/Game/PushBox/Surfaces/Fuse.Fuse",
-      "start": false,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 2,
-      "y": 2,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
-      "exit": false,
-      "socket": true,
-      "roll": false
-    },
-    {
-      "x": 5,
-      "y": 2,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
-      "start": false,
-      "exit": false,
-      "socket": false,
-      "roll": false
-    },
-    {
-      "x": 0,
-      "y": 3,
+      "y": 0,
       "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
       "start": false,
       "exit": true,
@@ -105,8 +15,8 @@
     },
     {
       "x": 1,
-      "y": 3,
-      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
       "start": false,
       "exit": false,
       "socket": false,
@@ -114,7 +24,70 @@
     },
     {
       "x": 2,
-      "y": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 1,
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false,
@@ -122,9 +95,18 @@
       "roll": false
     },
     {
-      "x": 3,
-      "y": 3,
+      "x": 4,
+      "y": 2,
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/AmberGate.AmberGate",
       "start": false,
       "exit": false,
       "socket": false,
@@ -136,11 +118,20 @@
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false,
-      "socket": false,
+      "socket": true,
       "roll": false
     },
     {
       "x": 5,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
       "y": 3,
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
