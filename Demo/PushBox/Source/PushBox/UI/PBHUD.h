@@ -39,7 +39,7 @@ public:
     UFUNCTION(BlueprintCallable) void ArchiveGroup(int32 Group);
 private:
     enum class EOverlay { None, Menu, Guide, Refit, Archive, Floors, Library, Editor };
-    enum class EAction { Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
+    enum class EAction { ToggleIntro, Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
     UPROPERTY() TMap<FName,TObjectPtr<class UPBScreen>> Screens;
     TSet<FName> VisiblePages;
     UPBScreen* ActivePage=nullptr;
@@ -88,6 +88,15 @@ private:
     UPROPERTY() TArray<FPBTileEntry> Surfaces;
     UPROPERTY() TArray<TSubclassOf<UPBModule>> Modules;
     void Flight(const APBBox& Box);
+    static bool IsIntro(const APBBox& Box);
+    static int32 WestFace(const APBBox& Box);
+    bool Teaching(const APBBox& Box) const { return !bSkipIntro && IsIntro(Box); }
+    bool bSkipIntro=false;
+    bool bReadExit=false;
+    bool bOpenedCatalog=false;
+    bool bBrowsedModules=false;
+    void Highlight(EAction Action,int32 Value=0);
+    void IntroFlight(const APBBox& Box);
     void Compass(const APBBox& Box,float X,float Y);
     void HiddenModules(const APBBox& Box);
     void Arrow(FVector2D Start,FVector2D End,FLinearColor Color);
@@ -105,7 +114,7 @@ private:
     void RefitPicker(const APBBox& Box);
     void MarkRefitFace(const APBBox& Box,int32 Face,FLinearColor Tint);
     FVector2D RefitScreen(FVector WorldPoint);
-    void Archive();
+    void Archive(const APBBox& Box);
     void Rail(UTexture2D* Strip,float X,float Y,float W,float H);
     void Inspect();
     void Page(int32 Delta);

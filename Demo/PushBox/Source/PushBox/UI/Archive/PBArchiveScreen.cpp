@@ -16,6 +16,8 @@ void APBHUD::Rail(UTexture2D* Strip,float X,float Y,float W,float H)
 void APBHUD::OpenArchive()
 {
     const auto* Box=Cast<APBBox>(GetOwningPawn());
+    if (Box && Box->Floor() && Teaching(*Box) && Overlay==EOverlay::None)
+        bOpenedCatalog=true;
     OpenTileArchive(Box ? Box->TileHere() : nullptr);
 }
 
@@ -92,6 +94,7 @@ void APBHUD::Page(int32 Delta)
 {
     const int32 Count=GroupIndex==0 ? Surfaces.Num() : Modules.Num();
     if (Count<2) return;
+    if (GroupIndex==1 && Delta!=0) bBrowsedModules=true;
     Entry=((Entry+Delta)%Count+Count)%Count;
     Inspect();
 }
@@ -106,7 +109,7 @@ void APBHUD::Inspect()
     Preview->Inspect(Module,ViewedTile());
 }
 
-void APBHUD::Archive()
+void APBHUD::Archive(const APBBox& Box)
 {
     const double Now=FPlatformTime::Seconds();
     const float Step=(Now-LastDraw)/.72;
@@ -190,5 +193,27 @@ void APBHUD::Archive()
     Button(Left,Height-63,99,35,TEXT("上一项"),EAction::Page,-1);
     Label(FString::Printf(TEXT("%02d  /  %02d"),Entry+1,GroupIndex==0 ? Surfaces.Num() : Modules.Num()),Left+162,Height-45.5,1,Light,true);
     Button(Left+224,Height-63,99,35,TEXT("下一项"),EAction::Page,1);
+    if (Teaching(Box) && !bClosing)
+    {
+        const TCHAR* Hint;
+        if (!bReadExit || !bOpenedCatalog || bBrowsedModules)
+        {
+            Hint=!bReadExit ? TEXT("按 Esc 返回，点击金色电梯查看终点")
+                : !bOpenedCatalog ? TEXT("已查看终点。按 Esc 返回，试试右上角的图鉴入口")
+                : TEXT("已学会浏览图鉴。按 Esc 返回关卡");
+            Highlight(EAction::CloseArchive);
+        }
+        else if (GroupIndex==0)
+        {
+            Hint=TEXT("2 / 4    点击上方的组件分类，看看能装什么");
+            Highlight(EAction::Group,1);
+        }
+        else
+        {
+            Hint=TEXT("2 / 4    点击「下一项」或滚动滚轮，查看另一件组件");
+            Highlight(EAction::Page,1);
+        }
+        Label(Hint,TX,Height-45,1,Light,true);
+    }
 }
 

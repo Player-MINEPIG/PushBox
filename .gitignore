@@ -14,3 +14,6 @@ Saved/
 /Demo/PushBox/Content/Developers/
 /Demo/PushBox/Plugins/UnrealAgentLink/
 /Demo/PushBox/.uebox/
+
+__pycache__/
+Demo/PushBox/Build/Windows/FileOpenOrder/*.log

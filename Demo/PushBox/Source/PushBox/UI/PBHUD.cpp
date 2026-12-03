@@ -161,6 +161,99 @@ void APBHUD::Dock(const APBBox& Box,int32 Side)
     HitPlate(Frame,P,S,EAction::Direction,Side);
 }
 
+bool APBHUD::IsIntro(const APBBox& Box)
+{
+    const auto& Room=*Box.Floor();
+    return !Room.bIndependent && !Room.bHard && Room.FloorId==TEXT("01_Ignition");
+}
+
+int32 APBHUD::WestFace(const APBBox& Box)
+{
+    for (int32 Face=0;Face<6;++Face)
+        if (Box.FaceNormal(Face).X<-.99) return Face;
+    return INDEX_NONE;
+}
+
+void APBHUD::Highlight(EAction Action,int32 Value)
+{
+    // Follow the actual hit region, including Designer offsets and viewport scaling.
+    for (const FButton& B:Buttons)
+    {
+        if (B.Action!=Action || B.Value!=Value) continue;
+        const FVector2D Min=B.Bounds.Min/Scale-FVector2D(5,5);
+        const FVector2D Max=B.Bounds.Max/Scale+FVector2D(5,5);
+        const FLinearColor Gold(1,.72,.18);
+        for (int32 I=0;I<4;++I)
+        {
+            const FVector2D P(I&1 ? Max.X : Min.X,I&2 ? Max.Y : Min.Y);
+            Line(P,P+FVector2D(I&1 ? -14 : 14,0),Gold,3);
+            Line(P,P+FVector2D(0,I&2 ? -10 : 10),Gold,3);
+        }
+        return;
+    }
+}
+
+void APBHUD::IntroFlight(const APBBox& Box)
+{
+    const bool AtStart=Box.TileHere()==Box.Floor()->StartTile;
+    const int32 West=WestFace(Box);
+    const int32 Motor=West==INDEX_NONE ? INDEX_NONE : Box.Inventory()->OnFace(West);
+    FString Stage,Hint,Action;
+    if (!bReadExit && AtStart)
+    {
+        Stage=TEXT("1 / 4    认识终点");
+        Hint=TEXT("金色电梯是本层终点");
+        Action=TEXT("点击电梯，查看地块说明");
+        const FVector Pixel=Project(Box.Floor()->ExitTile->GetActorLocation());
+        const FVector2D P=FVector2D(Pixel.X,Pixel.Y)/Scale;
+        const float Bob=4*FMath::Sin(FPlatformTime::Seconds()*4.);
+        const FVector2D Tip=P+FVector2D(0,-31+Bob);
+        for (const FVector2D Offset:{FVector2D(0,-52),FVector2D(-13,-15),FVector2D(13,-15)})
+        {
+            Line(Tip+Offset,Tip,Glass,8);
+            Line(Tip+Offset,Tip,FLinearColor(1,.72,.18),4);
+        }
+    }
+    else if ((!bOpenedCatalog || !bBrowsedModules) && AtStart)
+    {
+        Stage=TEXT("2 / 4    浏览图鉴");
+        Hint=TEXT("右上角显示脚下的地块");
+        Action=TEXT("点击右上角「地块图鉴」");
+        Highlight(EAction::Archive);
+    }
+    else if (Motor==INDEX_NONE)
+    {
+        Stage=TEXT("3 / 4    装配推进器");
+        Hint=TEXT("在起点给方块装上动力");
+        Action=AtStart ? TEXT("点击「改装组件」") : TEXT("按 R 回到起点改装");
+        Highlight(EAction::Refit);
+    }
+    else
+    {
+        Stage=TEXT("4 / 4    抵达终点");
+        Hint=AtStart ? TEXT("向西喷气，向东前进一格") : TEXT("还差一格就到金色电梯了");
+        const bool Left=Box.FaceForScreen(EPBScreenSide::Left)==West;
+        const bool Right=Box.FaceForScreen(EPBScreenSide::Right)==West;
+        if (!Box.Settled() || Box.CooldownLeft(Motor)>0) Action=TEXT("等待方块停稳、推进器冷却");
+        else if (Left || Right)
+        {
+            Action=Left ? TEXT("按 A 或点击 A 栏推进") : TEXT("按 D 或点击 D 栏推进");
+            Highlight(EAction::Direction,int32(Left ? EPBScreenSide::Left : EPBScreenSide::Right));
+        }
+        else
+        {
+            Action=TEXT("按数字 1 启动推进器");
+            Highlight(EAction::Fire,Motor);
+        }
+    }
+    const float X=Width-149;
+    Panel(X-131,88,262,146,Edge);
+    Label(Stage,X,112,.95,Cyan,true);
+    Label(Hint,X,143,.9,Muted,true);
+    Label(Action,X,169,1,FLinearColor::White,true);
+    Button(X-54,193,108,28,TEXT("跳过教学"),EAction::ToggleIntro);
+}
+
 void APBHUD::Flight(const APBBox& Box)
 {
     const auto& Room=*Box.Floor();
@@ -201,6 +294,8 @@ void APBHUD::Flight(const APBBox& Box)
     for (int32 Side=0;Side<4;++Side) Dock(Box,Side);
     Control(TEXT("Slot_Right"),EAction::Turn,1);
     Control(TEXT("Slot_Left"),EAction::Turn,-1);
+    if (Overlay==EOverlay::None && Teaching(Box) && Box.Phase()==EPBPhase::Free)
+        IntroFlight(Box);
     if (!Box.Feedback().IsEmpty()) Label(Box.Feedback(),Width*.5,Height-134,1.,FLinearColor(1,.77,.43),true);
     if (Box.Fade()>0) Rect(0,0,Width,Height,FLinearColor(0,0,0,Box.Fade()));
     if (Box.Phase()==EPBPhase::Complete)
@@ -226,6 +321,8 @@ void APBHUD::Menu(const APBBox& Box)
     const float X=Width/2-205,Y=Height/2-139;
     Panel(X,Y,410,360,Edge);
     Label(Box.Floor()->Title.ToString(),X+205,Y+32,1.3,Cyan,true);
+    if (IsIntro(Box))
+        Button(X+125,Y-44,160,34,bSkipIntro ? TEXT("继续教学") : TEXT("跳过教学"),EAction::ToggleIntro);
     Control(TEXT("Slot_Guide"),EAction::Guide);
     Control(TEXT("Slot_Resume"),EAction::Resume);
     Control(TEXT("Slot_Archive"),EAction::Archive);
@@ -243,8 +340,8 @@ void APBHUD::Guide(const APBBox& Box)
 {
     const auto& Room=*Box.Floor();
     FString Hint=Room.Hint.ToString();
-    if (!Room.bHard && Room.FloorId==TEXT("01_Ignition"))
-        Hint=TEXT("在起点点击「改装组件」，把推进器装到西面。\n按对应方向键或点击方向按钮，向金色电梯推进。");
+    if (IsIntro(Box))
+        Hint=TEXT("点击「改装组件」，选西面。\n滚轮选中推进器，按回车，再点「完成改装」。\n向西喷气会向东移动一格。按数字 1 启动，\n等冷却结束再按一次，进入金色电梯。\n点击地块查看说明，右上角图鉴可切换分类。\n滚轮翻页，按 Esc 返回。");
     TArray<FString> Lines;
     Hint.ParseIntoArrayLines(Lines,true);
     TArray<FString> Rows;
@@ -436,7 +533,7 @@ void APBHUD::Layout(APBBox* Box)
     if (BlocksGameplay()) Buttons.Reset();
     if (Overlay==EOverlay::Menu) { ShowScreen(TEXT("Menu"),1); Menu(*Box); }
     if (Overlay==EOverlay::Guide) { ShowScreen(TEXT("Guide"),1); Guide(*Box); }
-    if (Overlay==EOverlay::Archive) { ShowScreen(TEXT("Archive"),1); Archive(); }
+    if (Overlay==EOverlay::Archive) { ShowScreen(TEXT("Archive"),1); Archive(*Box); }
 }
 
 void APBHUD::Scroll(int32 Direction)
@@ -499,6 +596,11 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
         if (B.Action!=EAction::Fire && B.Action!=EAction::Direction) UPBAudio::Cue(this,TEXT("Select"));
         switch (B.Action)
         {
+        case EAction::ToggleIntro:
+            bSkipIntro=!bSkipIntro;
+            Overlay=EOverlay::None;
+            Buttons.Reset();
+            return true;
         case EAction::Map: Station.bMap=!Station.bMap; Buttons.Reset(); return true;
         case EAction::Back: Back(); break;
         case EAction::Board: BoardCommand(B.Value); break;
@@ -572,7 +674,11 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
     if (!PC || !PC->DeprojectScreenPositionToWorld(Pixel.X,Pixel.Y,Origin,Ray)) return false;
     double Distance=100000.;
     const int32 Face=Box.FaceHit(Origin,Ray,&Distance);
-    if (const auto* Tile=Box.Floor()->PickTile(Origin,Ray,Distance)) OpenTileArchive(Tile);
+    if (const auto* Tile=Box.Floor()->PickTile(Origin,Ray,Distance))
+    {
+        if (Teaching(Box) && Tile==Box.Floor()->ExitTile) bReadExit=true;
+        OpenTileArchive(Tile);
+    }
     else if (Face!=INDEX_NONE) OpenRefit();
     else return false;
     return true;

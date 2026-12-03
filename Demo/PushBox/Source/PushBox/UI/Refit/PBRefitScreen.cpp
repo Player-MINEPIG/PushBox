@@ -98,11 +98,12 @@ void APBHUD::Refit(const APBBox& Box)
     else if (Station.Focus==0 && Station.Flight>.55f)
     {
         const FVector2D Center=RefitScreen(Box.RefitPoint(FVector::ZeroVector));
+        const int32 Target=Teaching(Box) ? WestFace(Box) : INDEX_NONE;
         for (int32 Face=0;Face<6;++Face)
         {
             const int32 Item=Box.Inventory()->OnFace(Face);
             const UPBModule* Spec=Item>=0 ? Box.Inventory()->Items()[Item].Spec() : nullptr;
-            const auto Tint=Spec ? Spec->Style().Color : Steel;
+            const auto Tint=Face==Target ? Accent : Spec ? Spec->Style().Color : Steel;
             const FVector2D Seat=RefitScreen(Box.RefitPoint(APBBox::Normal(Face)*45.));
             const FVector2D Part=RefitScreen(Box.RefitSocket(Face));
             const FVector2D Out=(Part-Center).GetSafeNormal();
@@ -114,11 +115,20 @@ void APBHUD::Refit(const APBBox& Box)
             Line(Part+Out*23,Tag,Tint);
             Panel(Tag.X-62,Tag.Y-16,124,32,Tint);
             Label(Box.FaceName(Face)+TEXT("面 · ")+(Spec ? Spec->Label.ToString() : TEXT("空槽")),
-                  Tag.X,Tag.Y,.86,Spec ? Tint : Subtle,true);
+                  Tag.X,Tag.Y,.86,Spec || Face==Target ? Tint : Subtle,true);
             Hit(Tag.X-62,Tag.Y-16,124,32,EAction::PickFace,Face,true);
             Hit(Part.X-43,Part.Y-35,86,70,EAction::PickFace,Face);
         }
-        ActivePage->Place(TEXT("Slot_Help"),P,S);
+        if (Target==INDEX_NONE) ActivePage->Place(TEXT("Slot_Help"),P,S);
+        else
+        {
+            const bool Ready=Box.Inventory()->OnFace(Target)!=INDEX_NONE;
+            if (Ready) Highlight(EAction::ExitRefit);
+            else Highlight(EAction::PickFace,Target);
+            Label(Ready ? TEXT("3 / 4    推进器已装好。点击「完成改装」")
+                        : TEXT("3 / 4    点击西面。朝西喷气，方块就会向东移动"),
+                  Width*.5,Height-27,1,Accent,true);
+        }
     }
     float MX,MY;
     auto* PC=GetOwningPlayerController();
@@ -187,7 +197,17 @@ void APBHUD::RefitPicker(const APBBox& Box)
         Label(Spec ? Box.FaceName(Items[Id].Face) : TEXT("卸下"),LabelX,At.Y+13*Size,.74*Size,Subtle,true);
         Hit(At.X-CW*Size*.5,At.Y-CH*Size*.5,CW*Size,CH*Size,EAction::PickItem,Slot);
     }
-    Label(Row ? TEXT("A / D 或横向拖动切换    ·    点击面板外装配并返回") :
+    if (Teaching(Box))
+    {
+        const bool West=Station.Face==WestFace(Box);
+        const bool Selected=Station.Choice!=INDEX_NONE;
+        if (West && !Selected) Highlight(EAction::PickItem,1);
+        const TCHAR* Hint=!West ? TEXT("按 Esc 返回，再选择西面")
+            : !Selected ? TEXT("3 / 4    点击推进器，或用滚轮把它移到选框中")
+            : TEXT("3 / 4    已选中推进器。按回车或点击面板外确认安装");
+        Label(Hint,Width*.5,Height-27,1,Accent,true);
+    }
+    else Label(Row ? TEXT("A / D 或横向拖动切换    ·    点击面板外装配并返回") :
                 TEXT("W / S 或纵向拖动切换    ·    点击面板外装配并返回"),
           Width*.5,Height-27,.92,Subtle,true);
     if (Station.Choice>=0 && Items[Station.Choice].Spec()->IsA<UPBRoller>())
