@@ -1,6 +1,6 @@
 #include "UI/PBHUD.h"
 #include "Player/PBBox.h"
-#include "Engine/Canvas.h"
+#include "UI/PBScreen.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
 
@@ -34,14 +34,65 @@ void APBHUD::MarkRefitFace(const APBBox& Box,int32 Face,FLinearColor Tint)
     Rect(Dot.X-3,Dot.Y-3,6,6,Tint);
 }
 
+void APBHUD::RefitMap(const APBBox& Box)
+{
+    const APBRoom& Room=*Box.Floor();
+    const bool Large=Station.bMap;
+    FVector2D P,S;
+    if (!ActivePage->Region(TEXT("Slot_Map"),P,S,!Large)) return;
+    if (Large)
+    {
+        Rect(0,0,Width,Height,FLinearColor(0,0,0,.76));
+        S={Width*.78,Height*.86};
+        P=(FVector2D(Width,Height)-S)*.5;
+    }
+    if (Large) Panel(P.X,P.Y,S.X,S.Y,Steel);
+    Hit(P.X,P.Y,S.X,S.Y,EAction::Map);
+    const FVector2D Center=P+S*.5-FVector2D(0,11);
+    const float Font=Large ? 1.1f : .78f;
+    Label(TEXT("北"),Center.X,P.Y+13,Font,Accent,true);
+    Label(TEXT("南"),Center.X,P.Y+S.Y-35,Font,Subtle,true);
+    Label(TEXT("西"),P.X+14,Center.Y,Font,Subtle,true);
+    Label(TEXT("东"),P.X+S.X-14,Center.Y,Font,Subtle,true);
+    if (Large)
+    {
+        Label(TEXT("◆ 当前位置"),Center.X-155,P.Y+S.Y-14,.9,ActivePage->PlayerColor,true);
+        Label(TEXT("■ 出口"),Center.X-35,P.Y+S.Y-14,.9,ActivePage->ExitColor,true);
+    }
+    Label(Large ? TEXT("点击或 Esc 收起") : TEXT("点击放大"),Center.X+(Large ? 115 : 0),P.Y+S.Y-14,.8,Subtle,true);
+
+    // In world space +Y is north and -X is east.
+    FBox2D Bounds(ForceInit);
+    for (const auto& Pair:Room.MapTiles()) Bounds+=FVector2D(Pair.Key);
+    if (!Bounds.bIsValid) return;
+    const FVector2D Cells=Bounds.GetSize()+FVector2D(1,1);
+    const double Pitch=FMath::Min((S.X-48)/Cells.X,(S.Y-68)/Cells.Y);
+    if (Pitch<=0) return;
+    const double Side=Pitch*.9;
+    for (const auto& Pair:Room.MapTiles())
+    {
+        const FVector2D At=Center+(Bounds.GetCenter()-FVector2D(Pair.Key))*Pitch;
+        const APBTile* Tile=Pair.Value;
+        const FLinearColor Color=Tile==Room.ExitTile ? ActivePage->ExitColor :
+            (Tile->Surface ? Tile->Surface->Color : Steel);
+        Rect(At.X-Side*.5,At.Y-Side*.5,Side,Side,Color);
+    }
+    const FVector2D Here=Center+(Bounds.GetCenter()-FVector2D(APBRoom::Grid(Box.GetActorLocation())))*Pitch;
+    const double Marker=FMath::Clamp(Pitch*.46,5.,22.);
+    ActivePage->Image(Here-FVector2D(Marker+3,Marker+3)*.5,{Marker+3,Marker+3},FLinearColor::Black,nullptr,45);
+    ActivePage->Image(Here-FVector2D(Marker,Marker)*.5,{Marker,Marker},ActivePage->PlayerColor,nullptr,45);
+}
+
 void APBHUD::Refit(const APBBox& Box)
 {
     if (Station.Flight<.12f) return;
-    Panel(18,18,156,37,Steel);
-    Label(TEXT("组件改装"),96,36,1.04,FLinearColor::White,true);
+    FVector2D P,S;
+    ActivePage->Place(TEXT("Slot_Heading"),P,S);
     if (Station.bClosing) return;
+    RefitMap(Box);
+    if (Station.bMap) return;
     if (!Station.bChoosing)
-        Button(Width-128,18,110,37,TEXT("完成改装"),EAction::ExitRefit);
+        Control(TEXT("Slot_Done"),EAction::ExitRefit);
 
     if (Station.bChoosing) RefitPicker(Box);
     else if (Station.Focus==0 && Station.Flight>.55f)
@@ -67,7 +118,7 @@ void APBHUD::Refit(const APBBox& Box)
             Hit(Tag.X-62,Tag.Y-16,124,32,EAction::PickFace,Face,true);
             Hit(Part.X-43,Part.Y-35,86,70,EAction::PickFace,Face);
         }
-        Label(TEXT("点击组件或空槽，选择安装面"),Width*.5,Height-29,.92,Subtle,true);
+        ActivePage->Place(TEXT("Slot_Help"),P,S);
     }
     float MX,MY;
     auto* PC=GetOwningPlayerController();
@@ -77,6 +128,7 @@ void APBHUD::Refit(const APBBox& Box)
     for (const auto& Button:Buttons)
     {
         if (!Button.Contains(Mouse)) continue;
+        if (Button.Action==EAction::Map) return;
         if (Button.Action==EAction::PickFace) Hover=Button.Value;
         if (Button.Action==EAction::PickItem)
         {

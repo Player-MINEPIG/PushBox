@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "title": "07  转座试车",
+  "hint": "回转盘贴住转座，转一次让喷口对准出口。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": true,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    }
+  ]
+}

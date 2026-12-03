@@ -12,6 +12,7 @@ struct FPBRefitSession
     int32 TargetSlot=0;
     float Stride() const { return bHorizontal ? 120.f : 66.f; }
     static int32 ItemAt(int32 Slot,int32 Count) { return ((Slot%Count)+Count)%Count-1; }
+    bool bMap=false;
     bool bClosing=false, bChoosing=false;
     bool bHorizontal=false, bLeading=false;
     bool bPressed=false, bCanDrag=false, bDragged=false;

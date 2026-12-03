@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "title": "11  经过与停靠",
+  "hint": "同一个加号要经过两次。一次停稳换相，另一次利用冰面余速滑过，保持门色。普通关去程滑过，返程停稳。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/AmberGate.AmberGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": true,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Workshop.Workshop",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "title": "12  留一座桥",
+  "hint": "蓝门换到了南桥，信标仍在北桥。先沿南桥直行，到对岸再翻进工位。在工位往返换相，回转盘装南面，滚筒装底面。沿北桥返回，点亮信标再向南翻，到转座转向出口。翻得太早会撞上已经烧掉的桥，或漏掉信标。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/AmberGate.AmberGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": true,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Fuse.Fuse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Fuse.Fuse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Workshop.Workshop",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    }
+  ]
+}

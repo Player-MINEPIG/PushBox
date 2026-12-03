@@ -2,6 +2,9 @@
 #include "Boards/PBBoards.h"
 #include "Player/PBBox.h"
 #include "Engine/Canvas.h"
+#include "UI/PBScreen.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -28,11 +31,12 @@ APBHUD::APBHUD()
 
 void APBHUD::Rect(float X,float Y,float W,float H,FLinearColor Color)
 {
-    DrawRect(Color,X*Scale,Y*Scale,W*Scale,H*Scale);
+    ActivePage->Image({X,Y},{W,H},Color);
 }
 void APBHUD::Line(FVector2D A,FVector2D B,FLinearColor Color,float Thickness)
 {
-    DrawLine(A.X*Scale,A.Y*Scale,B.X*Scale,B.Y*Scale,Color,Thickness*Scale);
+    const FVector2D D=B-A, Size(D.Size(),Thickness);
+    ActivePage->Image((A+B-Size)*.5,Size,Color,nullptr,FMath::RadiansToDegrees(FMath::Atan2(D.Y,D.X)));
 }
 void APBHUD::Button(float X,float Y,float W,float H,const FString& Text,EAction Action,int32 Value,bool Active)
 {
@@ -42,7 +46,7 @@ void APBHUD::Button(float X,float Y,float W,float H,const FString& Text,EAction 
 }
 void APBHUD::Sprite(UTexture* Texture,float X,float Y,float Size)
 {
-    if (Texture) DrawTexture(Texture,X*Scale,Y*Scale,Size*Scale,Size*Scale,0,0,1,1);
+    if (Texture) ActivePage->Image({X,Y},{Size,Size},FLinearColor::White,Texture);
 }
 
 void APBHUD::Arrow(FVector2D Start,FVector2D End,FLinearColor Color)
@@ -60,7 +64,7 @@ void APBHUD::Compass(const APBBox& Box,float X,float Y)
     const FVector Right=View.RotateVector(FVector::RightVector);
     const FVector Up=View.RotateVector(FVector::UpVector);
     const FVector2D Center(X,Y);
-    static const TCHAR* Names[]={TEXT("东"),TEXT("西"),TEXT("北"),TEXT("南")};
+
     for (int32 I=0;I<4;++I)
     {
         const FVector Axis=APBBox::Normal(I);
@@ -68,7 +72,7 @@ void APBHUD::Compass(const APBBox& Box,float X,float Y)
         const FLinearColor Tint=I==2 ? Cyan : FLinearColor(.76,.86,.91);
         Arrow(Center+Dir*6,Center+Dir*29,Tint);
         const FVector2D Pos=Center+Dir*43;
-        Label(Names[I],Pos.X,Pos.Y,.94,Tint,true);
+        Label(APBBox::DirectionName(I),Pos.X,Pos.Y,.94,Tint,true);
     }
     Rect(X-2,Y-2,4,4,Cyan);
 }
@@ -125,13 +129,16 @@ void APBHUD::HiddenModules(const APBBox& Box)
     }
 }
 
-void APBHUD::Dock(const APBBox& Box,int32 Side,float X,float Y)
+void APBHUD::Dock(const APBBox& Box,int32 Side)
 {
     const int32 Face=Box.FaceForScreen(static_cast<EPBScreenSide>(Side));
     const int32 Item=Box.Inventory()->OnFace(Face);
     const auto* Spec=Item>=0 ? Box.Inventory()->Items()[Item].Spec() : nullptr;
     const auto Tint=Spec ? Spec->Style().Color : Edge;
-    Panel(X,Y,146,54,Tint);
+    static const FName Slots[]={TEXT("Slot_DockW"),TEXT("Slot_DockA"),TEXT("Slot_DockS"),TEXT("Slot_DockD")};
+    FVector2D P,S;
+    if (!ActivePage->Region(Slots[Side],P,S)) return;
+    const float X=P.X+(S.X-146)*.5,Y=P.Y+(S.Y-54)*.5;
     if (Spec) Sprite(Spec->Sprite,X+17,Y+6,42);
     else { Line({X+27,Y+27},{X+47,Y+27},Muted,1.5); }
     Line({X+68,Y+9},{X+61,Y+45},Edge);
@@ -148,7 +155,7 @@ void APBHUD::Dock(const APBBox& Box,int32 Side,float X,float Y)
     }
     if (Spec && Box.CooldownLeft(Item)>0 && Spec->Cooldown>0)
         Rect(X+9,Y+50,123*(1.-Box.CooldownLeft(Item)/Spec->Cooldown),2,Tint);
-    Hit(X,Y,146,54,EAction::Direction,Side,true);
+    Hit(P.X,P.Y,S.X,S.Y,EAction::Direction,Side);
 }
 
 void APBHUD::Flight(const APBBox& Box)
@@ -157,21 +164,21 @@ void APBHUD::Flight(const APBBox& Box)
     HiddenModules(Box);
     if (Room.bIndependent)
         Button(296,16,170,37,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
-    Button(16,16,48,37,TEXT(""),EAction::Menu);
-    for (int32 I=0;I<3;++I) Line({32,29.+5*I},{48,29.+5*I},Cyan,2);
-    Panel(72,16,210,37,Edge);
+    Control(TEXT("Slot_Menu"),EAction::Menu);
+    FVector2D P,S;
+    ActivePage->Place(TEXT("Slot_Level"),P,S);
     FString Caption=(Room.bHard ? TEXT("困难 · ") : TEXT(""))+Room.Title.ToString();
     if (Caption.Len()>12) Caption=Caption.Left(11)+TEXT("…");
-    Label(Caption,177,34.5,1.0,FLinearColor::White,true);
-    Panel(16,63,266,116,Edge);
-    Compass(Box,83,121);
-    Label(Box.StatusLabel(),207,121,.82,Cyan,true);
+    if (auto* Title=Cast<UTextBlock>(ActivePage->GetWidgetFromName(TEXT("Text_Level"))))
+        if (Title->GetText().ToString()!=Caption) Title->SetText(FText::FromString(Caption));
+    if (ActivePage->Region(TEXT("Slot_Compass"),P,S))
+        Compass(Box,P.X+S.X*.5,P.Y+S.Y*.5);
     FString Circuit = Room.CircuitStatus();
     if (Room.bSealGyro && Box.Inventory()->Items().ContainsByPredicate(
         [](const FPBItem& Item){ return Item.Spec()->IsA<UPBGyro>(); }))
         Circuit+=TEXT("   回转盘封印");
     if (!Circuit.IsEmpty()) Label(Circuit,149,202,.88,Cyan,true);
-    if (Box.CanRefit()) Button((Width-144)/2,Height-113,144,32,TEXT("改装组件"),EAction::Refit,0,true);
+    if (Box.CanRefit()) Control(TEXT("Slot_Refit"),EAction::Refit);
     const auto* Tile=Box.TileHere();
     const double Now=FPlatformTime::Seconds();
     if (TerrainEnteredAt<0 || Tile!=ShownTile.Get())
@@ -188,12 +195,9 @@ void APBHUD::Flight(const APBBox& Box)
     Line({RX+21,43},{RX+26,48},Cyan,2);
     Cassette=FBox2D(FVector2D(RX,16)*Scale,FVector2D(RX+212,70)*Scale);
     Hit(RX,16,212,54,EAction::Archive,0,true);
-    Dock(Box,0,(Width-146)/2,16);
-    Dock(Box,1,16,(Height-54)/2);
-    Dock(Box,2,(Width-146)/2,Height-70);
-    Dock(Box,3,Width-162,(Height-54)/2);
-    Button(16,Height-50,128,34,TEXT("Q   右旋视角"),EAction::Turn,1);
-    Button(Width-144,Height-50,128,34,TEXT("E   左旋视角"),EAction::Turn,-1);
+    for (int32 Side=0;Side<4;++Side) Dock(Box,Side);
+    Control(TEXT("Slot_Right"),EAction::Turn,1);
+    Control(TEXT("Slot_Left"),EAction::Turn,-1);
     if (!Box.Feedback().IsEmpty()) Label(Box.Feedback(),Width*.5,Height-134,1.,FLinearColor(1,.77,.43),true);
     if (Box.Fade()>0) Rect(0,0,Width,Height,FLinearColor(0,0,0,Box.Fade()));
     if (Box.Phase()==EPBPhase::Complete)
@@ -219,17 +223,17 @@ void APBHUD::Menu(const APBBox& Box)
     const float X=Width/2-205,Y=Height/2-139;
     Panel(X,Y,410,360,Edge);
     Label(Box.Floor()->Title.ToString(),X+205,Y+32,1.3,Cyan,true);
-    Button(X+22,Y+56,366,35,TEXT("查看攻略"),EAction::Guide);
-    Button(X+22,Y+103,366,35,TEXT("继续游戏"),EAction::Resume);
-    Button(X+22,Y+150,176,35,TEXT("查看图鉴"),EAction::Archive);
-    if (Box.CanRefit()) Button(X+210,Y+150,178,35,TEXT("改装组件"),EAction::Refit);
-    Button(X+22,Y+211,176,35,TEXT("重新开始本层"),EAction::Restart);
-    if (!Box.Floor()->bIndependent) Button(X+210,Y+211,178,35,TEXT("楼层导航"),EAction::Floors);
+    Control(TEXT("Slot_Guide"),EAction::Guide);
+    Control(TEXT("Slot_Resume"),EAction::Resume);
+    Control(TEXT("Slot_Archive"),EAction::Archive);
+    if (Box.CanRefit()) Control(TEXT("Slot_Refit"),EAction::Refit);
+    Control(TEXT("Slot_Restart"),EAction::Restart);
+    if (!Box.Floor()->bIndependent) Control(TEXT("Slot_Floors"),EAction::Floors);
     if (Box.Floor()->bIndependent)
         Button(X+22,Y+261,366,34,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
     else Button(X+22,Y+261,366,34,Box.Floor()->bHard ? TEXT("查看普通关卡") : TEXT("查看困难关卡"),EAction::Difficulty);
-    Button(X+22,Y+309,176,33,TEXT("返回标题"),EAction::Title);
-    Button(X+210,Y+309,178,33,TEXT("退出游戏"),EAction::Quit);
+    Control(TEXT("Slot_Title"),EAction::Title);
+    Control(TEXT("Slot_Quit"),EAction::Quit);
 }
 
 void APBHUD::Guide(const APBBox& Box)
@@ -237,7 +241,7 @@ void APBHUD::Guide(const APBBox& Box)
     const auto& Room=*Box.Floor();
     FString Hint=Room.Hint.ToString();
     if (!Room.bHard && Room.FloorId==TEXT("01_Ignition"))
-        Hint=TEXT("在起点点击「改装组件」，把推进器装到西面。\n按对应数字键或方向按钮，向金色电梯推进。");
+        Hint=TEXT("在起点点击「改装组件」，把推进器装到东面。\n按对应方向键或点击方向按钮，向金色电梯推进。");
     TArray<FString> Lines;
     Hint.ParseIntoArrayLines(Lines,true);
     TArray<FString> Rows;
@@ -248,7 +252,9 @@ void APBHUD::Guide(const APBBox& Box)
     const float X=Width/2-250,Y=(Height-H)/2;
     Rect(0,0,Width,Height,FLinearColor(0,0,0,.6));
     Panel(X,Y,500,H,Edge);
-    Label(TEXT("本层攻略 · ")+Room.Title.ToString(),X+250,Y+33,1.15,Cyan,true);
+    FVector2D P,S;
+    ActivePage->Place(TEXT("Slot_Heading"),P,S);
+    Label(Room.Title.ToString(),X+250,Y+33,1.15,Cyan,true);
     for (int32 I=0;I<Rows.Num();++I)
         Label(Rows[I],X+250,Y+77+28*I,1,FLinearColor::White,true);
     Button(X+56,Y+H-54,182,34,TEXT("返回菜单"),EAction::Menu);
@@ -284,8 +290,8 @@ void APBHUD::FloorDirectory()
     const int32 Pages=FMath::DivideAndRoundUp(Floors.Num(),FloorsPerPage);
     const float X=Width*.5f-408,Y=Height*.5f-248;
     Rect(0,0,Width,Height,FLinearColor(.003,.009,.024,.91));
-    Button(24,22,112,40,TEXT("返回"),EAction::Back);
-    Button(Width-164,22,140,40,TEXT("独立关卡"),EAction::Library);
+    Control(TEXT("Slot_Back"),EAction::Back);
+    Control(TEXT("Slot_Library"),EAction::Library);
     Button(Width-530,22,154,40,Progress->AllOpen() ? TEXT("恢复逐关解锁") : TEXT("全解锁"),EAction::UnlockAll,0,Progress->AllOpen());
     Button(Width-362,22,186,40,bBrowseHard ? TEXT("切换到普通模式") : TEXT("切换到困难模式"),EAction::Difficulty,0,true);
     int32 Wins=0;
@@ -325,6 +331,45 @@ void APBHUD::DrawHUD()
     Scale=FMath::Max(.1f,FMath::Min(Canvas->SizeX/1220.f,Canvas->SizeY/710.f));
     Width=Canvas->SizeX/Scale;
     Height=Canvas->SizeY/Scale;
+    VisiblePages.Reset();
+    ActivePage=nullptr;
+    Layout(Box);
+    for (auto& Pair:Screens)
+        if (!VisiblePages.Contains(Pair.Key)) Pair.Value->SetVisibility(ESlateVisibility::Collapsed);
+    if (ActivePage) ActivePage->FinishFrame();
+}
+
+void APBHUD::ShowScreen(FName Name,int32 Order)
+{
+    if (ActivePage) ActivePage->FinishFrame();
+    auto& Page=Screens.FindOrAdd(Name);
+    if (!Page)
+    {
+        const FString Asset=TEXT("WBP_")+Name.ToString();
+        const FString Path=TEXT("/Game/PushBox/Interface/")+Asset+TEXT(".")+Asset+TEXT("_C");
+        Page=CreateWidget<UPBScreen>(GetOwningPlayerController(),LoadClass<UPBScreen>(nullptr,*Path));
+        checkf(Page,TEXT("Missing UI asset %s"),*Path);
+        Page->AddToViewport(Order);
+        Page->SetRenderTransformPivot(FVector2D::ZeroVector);
+    }
+    VisiblePages.Add(Name);
+    ActivePage=Page;
+    const float Units=Scale/UWidgetLayoutLibrary::GetViewportScale(this);
+    ActivePage->SetVisibility(ESlateVisibility::HitTestInvisible);
+    ActivePage->BeginFrame({Width,Height},Units);
+}
+
+void APBHUD::Control(FName Name,EAction Action,int32 Value)
+{
+    FVector2D P,S;
+    if (!ActivePage->Place(Name,P,S)) return;
+    Hit(P.X,P.Y,S.X,S.Y,Action,Value);
+    if (Action==EAction::Group && Value==GroupIndex)
+        Rect(P.X+6,P.Y+S.Y-3,S.X-12,2,Cyan);
+}
+
+void APBHUD::Layout(APBBox* Box)
+{
     if (Box->IsTitle() && Boards()->ReturnTo!=EPBReturn::None)
     {
         const auto Return=Boards()->ReturnTo;
@@ -338,35 +383,37 @@ void APBHUD::DrawHUD()
             Overlay=EOverlay::Library;
         }
     }
-    if (Overlay==EOverlay::Editor || Overlay==EOverlay::Library) { BoardScreen(); return; }
-    if (Overlay==EOverlay::Floors) { FloorDirectory(); return; }
+    if (Overlay==EOverlay::Editor || Overlay==EOverlay::Library) { ShowScreen(Overlay==EOverlay::Editor ? TEXT("Editor") : TEXT("Library")); BoardScreen(); return; }
+    if (Overlay==EOverlay::Floors) { ShowScreen(TEXT("Floors")); FloorDirectory(); return; }
     if (Box->IsTitle())
     {
-        const float X=Width*.13f, Y=Height*.43f;
-        Label(TEXT("轨道归航"),X,Y-62,3.7,FLinearColor(.85,.96,1.));
-        Rect(X+3,Y+16,64,2,Cyan);
-        Button(X,Y+68,215,47,TEXT("开始游戏"),EAction::Start,0,true);
-        Button(X,Y+130,215,43,TEXT("关卡编辑器"),EAction::Editor);
-        Button(X,Y+188,215,43,TEXT("退出游戏"),EAction::Quit);
+        ShowScreen(TEXT("Title"));
+        FVector2D P,S;
+        ActivePage->Place(TEXT("Slot_Heading"),P,S);
+        Control(TEXT("Slot_Start"),EAction::Start);
+        Control(TEXT("Slot_Editor"),EAction::Editor);
+        Control(TEXT("Slot_Quit"),EAction::Quit);
         return;
     }
     if (!Box->Floor() || !Box->Inventory()) return;
     if (IsRefitting())
     {
+        ShowScreen(TEXT("Refit"));
         Refit(*Box);
         return;
     }
+    ShowScreen(TEXT("Flight"));
     Flight(*Box);
     if (BlocksGameplay()) Buttons.Reset();
-    if (Overlay==EOverlay::Menu) Menu(*Box);
-    if (Overlay==EOverlay::Guide) Guide(*Box);
-    if (Overlay==EOverlay::Archive) Archive();
+    if (Overlay==EOverlay::Menu) { ShowScreen(TEXT("Menu"),1); Menu(*Box); }
+    if (Overlay==EOverlay::Guide) { ShowScreen(TEXT("Guide"),1); Guide(*Box); }
+    if (Overlay==EOverlay::Archive) { ShowScreen(TEXT("Archive"),1); Archive(); }
 }
 
 void APBHUD::Scroll(int32 Direction)
 {
     if (Overlay==EOverlay::Editor) Boards()->Zoom=FMath::Clamp(Boards()->Zoom-Direction*4,12,72);
-    if (IsRefitting()) CycleRefit(Direction);
+    if (IsRefitting() && !Station.bMap) CycleRefit(Direction);
     if (Overlay==EOverlay::Archive && !bClosing) Page(Direction);
 }
 
@@ -374,7 +421,8 @@ void APBHUD::Back()
 {
     if (IsRefitting())
     {
-        if (Station.bChoosing)
+        if (Station.bMap) Station.bMap=false;
+        else if (Station.bChoosing)
         {
             Station.bChoosing=false;
             if (auto* Box=Cast<APBBox>(GetOwningPawn())) Box->DressFaces();
@@ -415,12 +463,14 @@ bool APBHUD::PullArchive(FVector2D Pixel, APBBox&)
 
 bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
 {
+    if (IsRefitting() && Station.bMap) { Back(); return true; }
     for (const FButton B:Buttons)
     {
         if (!B.Contains(Pixel)) continue;
         if (B.Action!=EAction::Fire && B.Action!=EAction::Direction) UPBAudio::Cue(this,TEXT("Select"));
         switch (B.Action)
         {
+        case EAction::Map: Station.bMap=!Station.bMap; Buttons.Reset(); return true;
         case EAction::Back: Back(); break;
         case EAction::Board: BoardCommand(B.Value); break;
         case EAction::Editor: BoardCommand(1); break;

@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "title": "06  冰缘翻身",
+  "hint": "蓝门开着会滑过侧道。先向东推进到加号，向西翻回起点。把推进方向改为西，滚筒改为向南。分两次点火，借关闭的蓝门停在冰缘，再向南翻入侧道继续推进。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Toggle.Toggle",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Ice.Ice",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/BlueGate.BlueGate",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    }
+  ]
+}

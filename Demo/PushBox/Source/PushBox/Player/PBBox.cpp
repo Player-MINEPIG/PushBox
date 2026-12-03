@@ -610,20 +610,10 @@ const UPBSurface* APBBox::SurfaceHere() const
     return Tile ? Tile->Surface.Get() : nullptr;
 }
 
-FString APBBox::StatusLabel() const
+const TCHAR* APBBox::DirectionName(int32 Axis)
 {
-    switch(State)
-    {
-    case EPBPhase::DropIn: return TEXT("回落起点");
-    case EPBPhase::Roll: return TEXT("翻滚中");
-    case EPBPhase::Pivot: return TEXT("水平转向");
-    case EPBPhase::Vault: return TEXT("跨越断口");
-    case EPBPhase::Return: return TEXT("回弹中");
-    case EPBPhase::Cross: return TEXT("穿越减速带");
-    case EPBPhase::RideIn: case EPBPhase::RideOut: return TEXT("升降中");
-    case EPBPhase::Complete: return TEXT("已抵达");
-    default: return bGround ? (Settled() ? TEXT("已停稳") : TEXT("滑行中")) : TEXT("腾空中");
-    }
+    static const TCHAR* Names[]={TEXT("西"),TEXT("东"),TEXT("北"),TEXT("南"),TEXT("上"),TEXT("下")};
+    return Names[Axis];
 }
 
 void APBBox::SyncVisuals(float Dt)
@@ -666,8 +656,7 @@ FString APBBox::FaceName(int32 LocalFace) const
 {
     if (LocalFace<0) return TEXT("库存");
     const FVector Out = Cardinal(Rotation.RotateVector(Normal(LocalFace)));
-    static const TCHAR* Names[] = {TEXT("东"),TEXT("西"),TEXT("北"),TEXT("南"),TEXT("上"),TEXT("下")};
-    for (int32 I=0;I<6;++I) if (Out.Equals(Normal(I),.2)) return Names[I];
+    for (int32 I=0;I<6;++I) if (Out.Equals(Normal(I),.2)) return DirectionName(I);
     return TEXT("…");
 }
 

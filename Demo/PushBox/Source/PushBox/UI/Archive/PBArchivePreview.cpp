@@ -9,7 +9,7 @@
 
 APBArchivePreview::APBArchivePreview()
 {
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(TEXT("/Game/PushBox/Interface/M_ArchiveView"));
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(TEXT("/Game/PushBox/Interface/M_ArchiveViewUI"));
     DisplayMaterial=Material.Object;
     RootComponent=CreateDefaultSubobject<USceneComponent>(TEXT("Stage"));
     Mount=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cartridge"));

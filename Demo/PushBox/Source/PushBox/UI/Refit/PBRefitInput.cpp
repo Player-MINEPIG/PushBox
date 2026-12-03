@@ -96,6 +96,11 @@ void APBHUD::ReadRefitInput(APlayerController& PC,APBBox& Box)
         Back();
         return;
     }
+    if (Station.bMap)
+    {
+        if (PC.WasInputKeyJustReleased(EKeys::LeftMouseButton)) Back();
+        return;
+    }
     if (Station.bChoosing)
     {
         if (PC.WasInputKeyJustPressed(EKeys::Q)) TurnMount(Box,-1);

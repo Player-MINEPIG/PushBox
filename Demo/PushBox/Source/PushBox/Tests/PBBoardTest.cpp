@@ -7,6 +7,9 @@
 #include "Player/PBBox.h"
 #include "UI/PBHUD.h"
 #include "UnrealClient.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Components/EditableTextBox.h"
 
 namespace
 {
@@ -57,7 +60,15 @@ namespace
                     Click(Width-330,39);
                     File=UPBBoards::Folder()/(FGuid::NewGuid().ToString()+TEXT(".json"));
                     S->File=File;
-                    S->Draft.Title=TEXT("本机往返测试");
+                    Click(390,39);
+                    {
+                        TArray<UUserWidget*> Pages;
+                        UWidgetBlueprintLibrary::GetAllWidgetsOfClass(W,Pages,UUserWidget::StaticClass(),true);
+                        for (auto* Page:Pages)
+                            if (auto* Field=Cast<UEditableTextBox>(Page->GetWidgetFromName(TEXT("Entry"))))
+                                Field->OnTextCommitted.Broadcast(FText::FromString(TEXT("本机往返测试")),ETextCommit::OnEnter);
+                    }
+                    Test.TestEqual(TEXT("UMG title field updates the draft"),S->Draft.Title,FString(TEXT("本机往返测试")));
                     Click(Width-156,39);
                     break;
                 case 2:

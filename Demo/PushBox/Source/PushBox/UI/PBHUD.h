@@ -28,6 +28,7 @@ public:
     bool IsRefitting() const { return Overlay==EOverlay::Refit; }
     UFUNCTION(BlueprintCallable) void OpenRefit();
     UFUNCTION(BlueprintCallable) void ChooseRefitFace(int32 Face);
+    bool IsMapExpanded() const { return IsRefitting() && Station.bMap; }
     void AdvanceRefit(APBBox& Box,float Dt);
     void ReadRefitInput(APlayerController& PC,APBBox& Box);
     UFUNCTION(BlueprintCallable) void CycleRefit(int32 Delta);
@@ -38,7 +39,14 @@ public:
     UFUNCTION(BlueprintCallable) void ArchiveGroup(int32 Group);
 private:
     enum class EOverlay { None, Menu, Guide, Refit, Archive, Floors, Library, Editor };
-    enum class EAction { Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
+    enum class EAction { Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
+    UPROPERTY() TMap<FName,TObjectPtr<class UPBScreen>> Screens;
+    TSet<FName> VisiblePages;
+    UPBScreen* ActivePage=nullptr;
+    void ShowScreen(FName Name,int32 Order=0);
+    void Layout(APBBox* Box);
+    void Control(FName Name,EAction Action,int32 Value=0);
+    void RefitMap(const APBBox& Box);
     void BoardScreen();
     void BoardCommand(int32 Id);
     void LeaveBoard();
@@ -50,14 +58,15 @@ private:
     FString PendingDeletePath;
     bool Painting=false, Erasing=false;
     FIntPoint LastPaint=FIntPoint::ZeroValue;
-    TSharedPtr<class SWidget> NameDialog;
+    UPROPERTY(Transient) TObjectPtr<class UUserWidget> NameDialog;
+    bool bEditingHint=false;
+    UFUNCTION() void CommitBoardText(const FText& Text,ETextCommit::Type Method);
     void TurnMount(APBBox& Box,int32 Delta);
     struct FButton
     {
         FBox2D Bounds;
         EAction Action;
         int32 Value;
-        float Slant;
         bool Contains(FVector2D Pixel) const;
     };
     TArray<FButton> Buttons;
@@ -80,7 +89,7 @@ private:
     void Compass(const APBBox& Box,float X,float Y);
     void HiddenModules(const APBBox& Box);
     void Arrow(FVector2D Start,FVector2D End,FLinearColor Color);
-    void Dock(const APBBox& Box,int32 Side,float X,float Y);
+    void Dock(const APBBox& Box,int32 Side);
     void Menu(const APBBox& Box);
     void Guide(const APBBox& Box);
     void OpenDirectory(const APBBox& Box,bool Opposite=false);

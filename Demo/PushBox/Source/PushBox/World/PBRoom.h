@@ -138,6 +138,7 @@ public:
     APBTile* PickTile(FVector Origin,FVector Ray,double MaxDistance) const;
     FVector BoardCenter = FVector::ZeroVector;
     double BoardSpan = 0.;
+    const auto& MapTiles() const { return Tiles; }
     bool IndexTiles();
     bool CanEnter(const APBTile* Tile) const;
     void EnterCircuit(APBTile* Tile,bool bRolled=false);

@@ -16,7 +16,7 @@ public class PushBox : ModuleRules
 			RuntimeDependencies.Add("$(ProjectDir)/Design/Course.json", StagedFileType.NonUFS);
 		}
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG" });
 
 
 		// Uncomment if you are using online features

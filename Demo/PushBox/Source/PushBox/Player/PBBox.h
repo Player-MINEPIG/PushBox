@@ -41,7 +41,7 @@ public:
     int32 RefitFaceHit(FVector Origin,FVector Ray) const;
     double CameraYaw() const { return Yaw; }
     const UPBSurface* SurfaceHere() const;
-    FString StatusLabel() const;
+    static const TCHAR* DirectionName(int32 Axis);
     bool CanRefit() const;
     bool IsTitle() const { return bTitle; }
     UFUNCTION(BlueprintCallable, Category="Module") void Fit(int32 Item, int32 Face);

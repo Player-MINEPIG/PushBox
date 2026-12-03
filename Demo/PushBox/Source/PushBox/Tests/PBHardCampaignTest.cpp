@@ -56,7 +56,7 @@ namespace
             {
                 // Counterexamples: the normal launch timing or open gate loses the required stop.
                 for (int32 Face=0;Face<6;++Face)
-                    if (Box.FaceName(Face)==TEXT("西")) Box.Fit(0,Face);
+                    if (Box.FaceName(Face)==TEXT("东")) Box.Fit(0,Face);
                 Box.Fire(0); Tick(Stage==2 ? 108 : 290);
                 Box.Fire(0); Tick(420);
                 if (Stage==2)

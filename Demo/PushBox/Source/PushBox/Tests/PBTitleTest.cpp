@@ -81,9 +81,29 @@ namespace
                     Test.TestEqual(TEXT("Choosing the first room starts play"),Box->Floor()->FloorId,FName(TEXT("01_Ignition")));
                     if (FParse::Param(FCommandLine::Get(),TEXT("CampaignPreview"))) FScreenshotRequest::RequestScreenshot(TEXT("VisibleRollerReward"),true,false);
                     break;
-                case 11: HUD->Back(); break;
-                case 12: HUD->Click(FVector2D(W*.5-90*S,H*.5+187*S),*Box); break;
+                case 11:
+                    Test.TestEqual(TEXT("Positive X is west"),Box->FaceName(0),FString(TEXT("西")));
+                    Test.TestEqual(TEXT("Negative X is east"),Box->FaceName(1),FString(TEXT("东")));
+                    HUD->OpenRefit();
+                    break;
+                case 12:
+                    if (FParse::Param(FCommandLine::Get(),TEXT("CampaignPreview"))) FScreenshotRequest::RequestScreenshot(TEXT("RefitMap"),true,false);
+                    break;
                 case 13:
+                    HUD->Click(FVector2D(96*S,130*S),*Box);
+                    Test.TestTrue(TEXT("Map opens"),HUD->IsMapExpanded());
+                    break;
+                case 14:
+                    if (FParse::Param(FCommandLine::Get(),TEXT("CampaignPreview"))) FScreenshotRequest::RequestScreenshot(TEXT("ExpandedMap"),true,false);
+                    break;
+                case 15:
+                    HUD->Back();
+                    Test.TestTrue(TEXT("Back closes only map"),HUD->IsRefitting() && !HUD->IsMapExpanded());
+                    HUD->Back();
+                    break;
+                case 16: if (HUD->IsRefitting()) return false; HUD->Back(); break;
+                case 17: HUD->Click(FVector2D(W*.5-90*S,H*.5+187*S),*Box); break;
+                case 18:
                     if (!Box->IsTitle()) return false;
                     return true;
                 }

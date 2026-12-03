@@ -6,10 +6,8 @@
 #include "Engine/Texture2D.h"
 #include "Kismet/GameplayStatics.h"
 #include "Framework/Application/SlateApplication.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Input/SEditableTextBox.h"
-#include "Widgets/SOverlay.h"
+#include "Blueprint/UserWidget.h"
+#include "Components/EditableTextBox.h"
 
 namespace
 {
@@ -54,40 +52,34 @@ void APBHUD::LeaveBoard()
 
 void APBHUD::RenameBoard(bool EditHint)
 {
-    auto* View=GetWorld()->GetGameViewport();
-    if (!View || NameDialog) return;
-    auto& B=Boards()->Draft;
-    TSharedPtr<SEditableTextBox> Field;
-    NameDialog=SNew(SOverlay)
-        +SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-        [
-            SNew(SBorder).Padding(22)
-            [
-                SNew(SBox).WidthOverride(480)
-                [
-                    SAssignNew(Field,SEditableTextBox)
-                    .Text(FText::FromString(EditHint ? B.Hint : B.Title))
-                    .SelectAllTextWhenFocused(true)
-                    .RevertTextOnEscape(true)
-                    .OnTextCommitted_Lambda([Weak=TWeakObjectPtr<APBHUD>(this),EditHint](const FText& Text,ETextCommit::Type How){
-                        auto* H=Weak.Get();
-                        if (!H || !H->NameDialog) return;
-                        auto* S=H->Boards();
-                        if (How==ETextCommit::OnEnter)
-                        {
-                            S->Snapshot();
-                            (EditHint ? S->Draft.Hint : S->Draft.Title)=Text.ToString().TrimStartAndEnd().Left(EditHint ? 512 : 32);
-                        }
-                        auto Widget=H->NameDialog.ToSharedRef();
-                        H->NameDialog.Reset();
-                        H->GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Widget);
-                        FSlateApplication::Get().SetAllUserFocusToGameViewport();
-                    })
-                ]
-            ]
-        ];
-    View->AddViewportWidgetContent(NameDialog.ToSharedRef(),50);
-    FSlateApplication::Get().SetKeyboardFocus(Field);
+    if (NameDialog) return;
+    auto* Class=LoadClass<UUserWidget>(nullptr,TEXT("/Game/PushBox/Interface/WBP_TextEntry.WBP_TextEntry_C"));
+    auto* Dialog=CreateWidget<UUserWidget>(GetOwningPlayerController(),Class);
+    auto* Field=Dialog ? Cast<UEditableTextBox>(Dialog->GetWidgetFromName(TEXT("Entry"))) : nullptr;
+    if (!ensure(Field)) return;
+    NameDialog=Dialog;
+    bEditingHint=EditHint;
+    const auto& Draft=Boards()->Draft;
+    Field->SetText(FText::FromString(EditHint ? Draft.Hint : Draft.Title));
+    Field->OnTextCommitted.AddDynamic(this,&APBHUD::CommitBoardText);
+    Dialog->AddToViewport(50);
+    Dialog->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Field->SetKeyboardFocus();
+}
+
+void APBHUD::CommitBoardText(const FText& Text,ETextCommit::Type Method)
+{
+    if (!NameDialog) return;
+    if (Method==ETextCommit::OnEnter)
+    {
+        auto* S=Boards();
+        S->Snapshot();
+        (bEditingHint ? S->Draft.Hint : S->Draft.Title)=Text.ToString().TrimStartAndEnd().Left(bEditingHint ? 512 : 32);
+    }
+    auto* Dialog=NameDialog.Get();
+    NameDialog=nullptr;
+    Dialog->RemoveFromParent();
+    FSlateApplication::Get().SetAllUserFocusToGameViewport();
 }
 
 void APBHUD::BoardCommand(int32 Id)
@@ -275,14 +267,14 @@ void APBHUD::BoardScreen()
     auto Btn=[this](float X,float Y,float W,const FString& Text,int32 Id,bool Lit=false){
         Button(X,Y,W,36,Text,EAction::Board,Id,Lit);
     };
-    Button(22,21,96,36,TEXT("返回"),EAction::Back);
+    Control(TEXT("Slot_Back"),EAction::Back);
     if (Overlay==EOverlay::Library)
     {
         const float L=Mid-405;
         Label(TEXT("独立关卡"),Mid,41,1.65,Aqua,true);
         Btn(L,90,150,TEXT("本机关卡"),LocalFiles,!S.BrowseOfficial);
         Btn(L+162,90,150,TEXT("官方模板"),Templates,S.BrowseOfficial);
-        Btn(L+680,90,130,TEXT("新建关卡"),NewBoard);
+        Control(TEXT("Slot_New"),EAction::Board,NewBoard);
         if (S.Files.IsEmpty()) Label(TEXT("暂无关卡。新建一关，或从官方模板复制。"),Mid,Height*.46,1.1,Grey,true);
         for (int32 I=S.Page*8;I<FMath::Min(S.Page*8+8,S.Files.Num());++I)
         {
@@ -302,13 +294,13 @@ void APBHUD::BoardScreen()
     {
         Label(TEXT("关卡编辑器"),148,39,1.32,Aqua,false,true);
         Btn(300,21,220,B.Title.Left(10)+(S.Dirty ? TEXT(" *") : TEXT("")),EditTitle);
-        Btn(530,21,92,TEXT("提示"),Hint);
-        Btn(Width-564,21,82,TEXT("新建"),NewBoard);
-        Button(Width-472,21,96,36,TEXT("打开"),EAction::Library);
-        Btn(Width-366,21,74,TEXT("撤销"),Undo);
-        Btn(Width-282,21,74,TEXT("重做"),Redo);
-        Btn(Width-198,21,82,TEXT("保存"),Save);
-        Btn(Width-106,21,84,TEXT("试玩"),Play,true);
+        Control(TEXT("Slot_Hint"),EAction::Board,Hint);
+        Control(TEXT("Slot_New"),EAction::Board,NewBoard);
+        Control(TEXT("Slot_Library"),EAction::Library);
+        Control(TEXT("Slot_Undo"),EAction::Board,Undo);
+        Control(TEXT("Slot_Redo"),EAction::Board,Redo);
+        Control(TEXT("Slot_Save"),EAction::Board,Save);
+        Control(TEXT("Slot_Play"),EAction::Board,Play);
         Label(TEXT("地块"),26,99,1.2,Aqua,false,true);
         if (PalettePage>0) Btn(114,80,48,TEXT("<"),PrevBrush);
         if ((PalettePage+1)*BrushesPerPage<S.Brushes.Num()) Btn(170,80,48,TEXT(">"),NextBrush);
@@ -393,9 +385,9 @@ void APBHUD::BoardScreen()
             Btn(Mid+13,Height*.5+39,140,TEXT("确认删除"),Confirm);
             return;
         }
-        Label(Pending ? TEXT("放弃当前未保存的修改？") : TEXT("输入内容后按回车确认，Esc 取消"),Mid,Height*.5-65,1.2,FLinearColor::White,true);
         if (Pending)
         {
+            Label(TEXT("放弃当前未保存的修改？"),Mid,Height*.5-65,1.2,FLinearColor::White,true);
             Btn(Mid-153,Height*.5,140,TEXT("取消"),Cancel);
             Btn(Mid+13,Height*.5,140,TEXT("放弃修改"),Confirm);
         }

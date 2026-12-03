@@ -1,4 +1,5 @@
 #include "UI/PBHUD.h"
+#include "UI/PBScreen.h"
 #include "UI/Archive/PBArchivePreview.h"
 #include "Player/PBBox.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -10,7 +11,7 @@ void APBHUD::Rail(UTexture2D* Strip,float X,float Y,float W,float H)
     if (!Strip) return;
     const float Cap=FMath::Min(W*.19f,H*1.7f);
     auto DrawPart=[&](float Left,float Span,float U,float UW) {
-        DrawTexture(Strip,Left*Scale,Y*Scale,Span*Scale,H*Scale,U,0,UW,1,FLinearColor::White,BLEND_Opaque);
+        ActivePage->Image({Left,Y},{Span,H},FLinearColor::White,Strip,0,U,UW);
     };
     const float Post=FMath::Min(14.f,W*.15f);
     DrawPart(X+Post,W-Post-Cap,.059,.792);
@@ -153,10 +154,10 @@ void APBHUD::Archive()
     }
     const float Left=49, Divider=Width*.53f, Y0=104, Y1=Height-98;
     Label(TEXT("轨道设施图鉴"),(Left+Divider-18)*.5,49,1.55,Light,true);
-    Button(Width-370,29,98,35,TEXT("地块"),EAction::Group,0,GroupIndex==0);
-    Button(Width-260,29,98,35,TEXT("组件"),EAction::Group,1,GroupIndex==1);
+    Control(TEXT("Slot_Tiles"),EAction::Group);
+    Control(TEXT("Slot_Modules"),EAction::Group,1);
     // The close control shares the same reverse animation as Escape.
-    Button(Width-138,29,95,35,TEXT("收卷"),EAction::CloseArchive);
+    Control(TEXT("Slot_Close"),EAction::CloseArchive);
     Rect(Left,80,Width-Left-42,1,Metal);
     for (float X0=Left;X0<Divider-18;X0+=28) Rect(X0,Y0,1,Y1-Y0,FLinearColor(.029,.075,.091));
     for (float Y=Y0;Y<Y1;Y+=28) Rect(Left,Y,Divider-18-Left,1,FLinearColor(.029,.075,.091));
@@ -174,8 +175,7 @@ void APBHUD::Archive()
     if (!Surface && !Module) return;
     const float Size=FMath::Min(Divider-Left-36,Y1-Y0-20);
     if (Preview && Preview->Image())
-        DrawMaterial(Preview->Image(),(Left+(Divider-Left-18-Size)/2)*Scale,((Y0+Y1-Size)/2)*Scale,
-                     Size*Scale,Size*Scale,0,0,1,1);
+        ActivePage->Image({Left+(Divider-Left-18-Size)/2,(Y0+Y1-Size)/2},{Size,Size},FLinearColor::White,Preview->Image());
     const FLinearColor Tint=Module ? Module->Style().Color : Light;
     const float TX=(Divider+Width-32)*.5,TY=Y0+73;
     Label(Module ? TEXT("组件  /  ")+Module->Style().Label : TEXT("地块"),TX,TY,1,Tint,true);
