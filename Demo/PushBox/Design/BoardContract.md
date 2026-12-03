@@ -2,9 +2,9 @@
 
 官方棋盘是游戏直接读取的 JSON。请保留在项目的 `Design/Boards` 下，构建规则会自动打包。放进 `Content` 会触发 UE 数据表导入提示，遇到该提示直接取消即可。本机自制关卡另存于 `Saved/Boards`。
 
-当前入口是 `/Game/PushBox/Campaign/PairedCampaign`，共 25 对。普通第 1 关沿用原地图，其余地图位于 `/Game/PushBox/Maps/Paired`。旧百关地图仍在项目中。
+战役只使用两张 UE 地图。Title 负责菜单，Game 提供共享场景。直接试玩 Game 默认进入普通第 1 关。选关和乘梯通过 PBIndex（从 0 开始）与 PBHard 指定棋盘，自制试玩使用 PBLocal 和内存草稿。旧楼层 ID 保持不变。
 
-运行 `paired_course.py` 生成 Course.json，运行 `check_course.py` 检查考点。在 UE Python 命令行运行 `bake_course.py` 保存地图，末尾自动调用 `export_boards.py`。也可以单独运行导出脚本。导出器逐图核对关卡 ID、难度、格位、地表、起终点与转座，并回读全部文件。
+修改 Design/paired_course.py 后运行该脚本，直接生成 Course.json 和 Design/Boards 下的棋盘。运行 check_course.py 核对考点及全部导出，再运行 review_course.py 更新复核文档。只改布局、攻略或回放无需启动 UE。改章节、关名或奖励时另用 UE Python 运行 bake_course.py 同步 PairedCampaign。增减楼层还需在该资产中维护对应的稳定 ID 和初始奖励。
 
 文件位于 `Design/Boards/<FloorId>[_Hard].json`。版本 1 足以表示全部 50 张地图。坐标等于世界 XY 除以 100，surface 为完整资产对象路径。start、exit、socket、roll 分别表示起点、终点、转座和滚压触点。sealGyro 为楼层封印开关。hint 仅在主动查看攻略时显示。
 

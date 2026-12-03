@@ -380,11 +380,11 @@ FString APBRoom::CircuitStatus() const
     return Status;
 }
 
-TSoftObjectPtr<UWorld> APBRoom::NextFloor() const
+bool APBRoom::HasNextFloor() const
 {
+    if (!Campaign) return false;
     const int32 Index = Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){ return F.FloorId == FloorId; });
-    if (!Campaign->Floors.IsValidIndex(Index+1)) return nullptr;
-    if (bHard && !GetGameInstance()->GetSubsystem<UPBInventory>()->CanPlay(*Campaign,Index+1,true)) return nullptr;
-    return bHard ? Campaign->Floors[Index+1].HardMap : Campaign->Floors[Index+1].Map;
+    return Index != INDEX_NONE && Campaign->Floors.IsValidIndex(Index+1)
+        && (!bHard || GetGameInstance()->GetSubsystem<UPBInventory>()->CanPlay(*Campaign,Index+1,true));
 }
 

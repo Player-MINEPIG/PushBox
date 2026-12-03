@@ -11,7 +11,7 @@
 
 namespace
 {
-    // Start on Floor01_Ignition. Wait for the visible instruction before acting
+    // Start on Game without travel options. Wait for the visible instruction before acting
     // so that a stale hint or a cancelled selection cannot pass the walkthrough.
     class FIntroJourney : public IAutomationLatentCommand
     {

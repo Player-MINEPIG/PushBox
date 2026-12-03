@@ -123,13 +123,15 @@ bool UPBBoards::Install(APBRoom& Room,const FPBBoard& B,bool Local)
     return true;
 }
 
+void UPBBoards::OpenGame(UObject* Context,const FString& Options)
+{
+    UGameplayStatics::OpenLevel(Context,TEXT("/Game/PushBox/Maps/Game"),true,Options);
+}
+
 void UPBBoards::Travel(UObject* Context,UPBCampaign* Campaign,int32 Index,bool Hard)
 {
-    const auto& F=Campaign->Floors[Index];
-    if (FPaths::FileExists(Official(F.FloorId,Hard)))
-        UGameplayStatics::OpenLevelBySoftObjectPtr(Context,Campaign->Floors[0].Map,true,
-            FString::Printf(TEXT("PBIndex=%d?PBHard=%d"),Index,int32(Hard)));
-    else UGameplayStatics::OpenLevelBySoftObjectPtr(Context,Hard ? F.HardMap : F.Map);
+    if (Campaign && Campaign->Floors.IsValidIndex(Index))
+        OpenGame(Context,FString::Printf(TEXT("PBIndex=%d?PBHard=%d"),Index,int32(Hard)));
 }
 
 void UPBBoards::Refresh(UPBCampaign* Campaign,bool OfficialList)

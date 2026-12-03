@@ -169,4 +169,6 @@ if __name__=="__main__":
     rows=generate()
     results=verify(rows)
     assert rows==json.loads((ROOT/"Course.json").read_text(encoding="utf8"))
+    from export_boards import export
+    export(rows,check=True)
     print(len(results),"pairs verified")

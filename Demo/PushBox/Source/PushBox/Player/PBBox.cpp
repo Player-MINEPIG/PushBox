@@ -83,23 +83,22 @@ void APBBox::BeginPlay()
         return;
     }
     for (TActorIterator<APBRoom> It(GetWorld()); It; ++It) { Room = *It; break; }
-    if (Room)
-        if (const auto* Mode=GetWorld()->GetAuthGameMode<APBGameMode>())
-            if (auto* Active=Mode->ActiveCampaign.LoadSynchronous();
-                Active && Active->Floors.ContainsByPredicate([this](const FPBChapter& F){ return F.FloorId==Room->FloorId; }))
-                Room->Campaign=Active;
-    if (!Room || !Room->Campaign) return;
+    const auto* Mode=GetWorld()->GetAuthGameMode<APBGameMode>();
+    if (!Room || !Mode) return;
+    Room->Campaign=Mode->ActiveCampaign.LoadSynchronous();
     auto* Boards=GetGameInstance()->GetSubsystem<UPBBoards>();
-    const FString Options=GetWorld()->GetAuthGameMode()->OptionsString;
-    const int32 Index=UGameplayStatics::GetIntOption(Options,TEXT("PBIndex"),-1);
-    if (Room->Campaign->Floors.IsValidIndex(Index))
+    const FString Options=Mode->OptionsString;
+    const int32 Index=UGameplayStatics::GetIntOption(Options,TEXT("PBIndex"),0);
+    if (!Room->Campaign || !Room->Campaign->Floors.IsValidIndex(Index))
     {
-        Room->FloorId=Room->Campaign->Floors[Index].FloorId;
-        Room->bHard=UGameplayStatics::GetIntOption(Options,TEXT("PBHard"),0)!=0;
+        UE_LOG(LogTemp,Error,TEXT("Invalid campaign or board index %d"),Index);
+        UGameplayStatics::OpenLevel(this,TEXT("/Game/PushBox/Maps/Title"));
+        return;
     }
+    Room->FloorId=Room->Campaign->Floors[Index].FloorId;
+    Room->bHard=UGameplayStatics::GetIntOption(Options,TEXT("PBHard"),0)!=0;
     const bool Local=UGameplayStatics::HasOption(Options,TEXT("PBLocal"));
     const FString Path=UPBBoards::Official(Room->FloorId,Room->bHard);
-    if (Local || Index>=0 || FPaths::FileExists(Path))
     {
         Boards->Catalog(Room->Campaign);
         FPBBoard Data;
@@ -522,7 +521,7 @@ void APBBox::Step(double Dt)
         if (Progress < 1.) return;
         State = Arrival ? EPBPhase::Free : EPBPhase::Complete;
         if (Arrival) Room->StartTile->ClearRewards();
-        if (!Arrival && !Room->NextFloor().IsNull())
+        if (!Arrival && Room->HasNextFloor())
         {
             const int32 Next=Room->Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;})+1;
             UPBBoards::Travel(this,Room->Campaign,Next,Room->bHard);

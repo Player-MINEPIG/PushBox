@@ -635,9 +635,6 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
         {
             auto* Inventory=GetGameInstance()->GetSubsystem<UPBInventory>();
             if (!DirectoryCampaign || !Inventory->CanPlay(*DirectoryCampaign,B.Value,bBrowseHard)) break;
-            const auto& Floor=DirectoryCampaign->Floors[B.Value];
-            const auto Map=bBrowseHard ? Floor.HardMap : Floor.Map;
-            if (Map.IsNull()) break;
             Inventory->PrepareSelection();
             UPBBoards::Travel(this,DirectoryCampaign,B.Value,bBrowseHard);
             break;

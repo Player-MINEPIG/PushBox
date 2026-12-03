@@ -144,3 +144,5 @@ def generate():
 if __name__=="__main__":
     rows=generate()
     (ROOT/"Course.json").write_text(json.dumps(rows,ensure_ascii=False,separators=(",",":")),encoding="utf8")
+    from export_boards import export
+    export(rows)

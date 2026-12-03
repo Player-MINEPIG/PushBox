@@ -100,8 +100,6 @@ struct FPBChapter
     UPROPERTY(EditAnywhere, Category="Floor") FString Caption;
     UPROPERTY(EditAnywhere, Category="Floor") FString Section;
     UPROPERTY(EditAnywhere, Category="Floor") FString Lesson;
-    UPROPERTY(EditAnywhere, Category="Floor") TSoftObjectPtr<UWorld> Map;
-    UPROPERTY(EditAnywhere, Category="Floor") TSoftObjectPtr<UWorld> HardMap;
     UPROPERTY(EditAnywhere, Category="Floor") TArray<FPBGrant> ArrivalGrants;
     UPROPERTY(EditAnywhere, Category="Floor") TArray<FPBGrant> ExitGrants;
 };
@@ -131,7 +129,7 @@ public:
     bool bIndependent=false;
     bool bHasBoardInventory=false;
     UPROPERTY(Transient) TArray<FPBGrant> BoardInventory;
-    TSoftObjectPtr<UWorld> NextFloor() const;
+    bool HasNextFloor() const;
     static constexpr double CellSize = 100.;
     static FIntPoint Grid(const FVector& World);
     APBTile* At(FIntPoint Cell) const;

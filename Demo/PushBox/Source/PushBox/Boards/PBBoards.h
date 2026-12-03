@@ -39,6 +39,7 @@ public:
     UPROPERTY() TMap<FString,TSubclassOf<UPBModule>> Types;
     TArray<FString> Brushes, Parts;
     void Catalog(UPBCampaign* Campaign);
+    static void OpenGame(UObject* Context,const FString& Options);
     static void Travel(UObject* Context,UPBCampaign* Campaign,int32 Index,bool Hard);
     static FString Folder();
     static FString Official(FName Id,bool Hard);

@@ -48,7 +48,7 @@ namespace
             if (Stage==0)
             {
                 auto* Progress=Box.GetGameInstance()->GetSubsystem<UPBInventory>();
-                Test.TestTrue(TEXT("A locked hard successor stops automatic travel"),Box.Floor()->NextFloor().IsNull());
+                Test.TestTrue(TEXT("A locked hard successor stops automatic travel"),!Box.Floor()->HasNextFloor());
                 Progress->ToggleAll();
                 Test.TestEqual(TEXT("Hard replay covers directory"),Box.Floor()->Campaign->Floors.Num(),Plans.Num());
             }
@@ -77,7 +77,7 @@ namespace
             if (!PBFlightReplay::Fly(Test,Box,Plans[Stage]->AsObject()->GetObjectField(TEXT("hard"))->GetArrayField(TEXT("actions")))) return;
             Test.TestTrue(TEXT("Hard completion recorded separately"),Box.Inventory()->Cleared(Box.Floor()->FloorId,true) &&
                 !Box.Inventory()->Cleared(Box.Floor()->FloorId,false));
-            Test.TestEqual(TEXT("Hard campaign ends at final pair"),Box.Floor()->NextFloor().IsNull(),Stage==Plans.Num()-1);
+            Test.TestEqual(TEXT("Hard campaign ends at final pair"),!Box.Floor()->HasNextFloor(),Stage==Plans.Num()-1);
         }
         FAutomationTestBase& Test;
         TArray<TSharedPtr<FJsonValue>> Plans;

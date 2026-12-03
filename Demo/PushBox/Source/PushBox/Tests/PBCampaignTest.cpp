@@ -245,7 +245,7 @@ namespace
                 Test.TestTrue(TEXT("Momentum clears the speed bump"),At(5,0));
                 Box->Fire(0);
                 Advance(350);
-                Test.TestFalse(TEXT("Momentum lift connects to the new campaign"),Box->Floor()->NextFloor().IsNull());
+                Test.TestFalse(TEXT("Momentum lift connects to the new campaign"),!Box->Floor()->HasNextFloor());
             }
             if (Stage>=4)
             {
@@ -398,7 +398,7 @@ namespace
                     Prepare();
                 }
                 if (!PBFlightReplay::Fly(Test,*Box,Plan->GetObjectField(TEXT("normal"))->GetArrayField(TEXT("actions")))) return true;
-                Test.TestEqual(TEXT("Last pair ends travel"),Box->Floor()->NextFloor().IsNull(),Stage==Plans.Num()-1);
+                Test.TestEqual(TEXT("Last pair ends travel"),!Box->Floor()->HasNextFloor(),Stage==Plans.Num()-1);
                 UE_LOG(LogTemp,Display,TEXT("Verified orbital floor %d"),Stage+1);
             }
             const auto& Course=*Box->Floor()->Campaign;

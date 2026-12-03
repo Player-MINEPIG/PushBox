@@ -176,7 +176,7 @@ void APBHUD::BoardCommand(int32 Id)
         if (!S.Notice.IsEmpty()) return;
         S.Playing=MoveTemp(Data);
         S.FromEditor=Id==Play;
-        UGameplayStatics::OpenLevelBySoftObjectPtr(this,Campaign->Floors[0].Map,true,TEXT("PBLocal=1"));
+        UPBBoards::OpenGame(this,TEXT("PBLocal=1"));
     }
     else if (Id>=PlusBase)
     {
