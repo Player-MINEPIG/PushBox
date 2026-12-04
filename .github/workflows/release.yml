@@ -34,7 +34,7 @@ jobs:
       - name: Build and cook Win64 Shipping
         shell: cmd
         run: |
-          call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -noP4 -unattended -utf8output -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -prereqs -nodebuginfo -package -archive -archivedirectory="%OUT%"
+          call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -noP4 -unattended -utf8output -platform=Win64 -clientconfig=Shipping -ubtargs=-NoHotReloadFromIDE -build -cook -stage -pak -iostore -prereqs -nodebuginfo -package -archive -archivedirectory="%OUT%"
           exit /b %ERRORLEVEL%
       - name: Verify and publish Windows ZIP
         shell: cmd
