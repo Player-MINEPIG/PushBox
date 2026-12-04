@@ -28,6 +28,44 @@ namespace
             P.Z=FMath::Lerp(From.Z,To.Z,T)+.5*Gravity*Duration*Duration*T*(1.-T);
         return P;
     }
+    // A quarter-turn about a grid axis leaves one axis shared by the two boxes.
+    // The world and rotated face normals therefore cover all separating axes.
+    bool RollClear(const APBRoom& Room,FVector From,FVector To,FVector Normal,FVector Axis,double Duration)
+    {
+        for (int I=0;I<=40;++I)
+        {
+            const double T=I/40.;
+            const FVector CenterOfBox=RollPosition(From,To,Normal,Duration,T)+FVector(0,0,.5);
+            const FQuat Q(Axis,UE_HALF_PI*FMath::SmoothStep(0.,1.,T));
+            const FVector Axes[]={FVector::ForwardVector,FVector::RightVector,FVector::UpVector,
+                                  Q.GetAxisX(),Q.GetAxisY(),Q.GetAxisZ()};
+            const auto XY=Cell(CenterOfBox);
+            const int Z=FMath::FloorToInt(CenterOfBox.Z);
+            for (int X=XY.X-1;X<=XY.X+1;++X)
+                for (int Y=XY.Y-1;Y<=XY.Y+1;++Y)
+                    for (int H=Z;H<=Z+2;++H)
+                    {
+                        if (!Room.At({X,Y},H)) continue;
+                        const double Half=H==0 ? .14 : .5;
+                        const FVector Delta=CenterOfBox-FVector(X,Y,H-Half);
+                        bool Separate=false;
+                        for (const FVector& A:Axes)
+                        {
+                            const double Deck=.5*(FMath::Abs(A.X)+FMath::Abs(A.Y))+Half*FMath::Abs(A.Z);
+                            const FVector Local=Q.UnrotateVector(A).GetAbs();
+                            const double Cube=.5*(Local.X+Local.Y+Local.Z);
+                            if (FMath::Abs(Delta.Dot(A))>=Deck+Cube-.001)
+                            {
+                                Separate=true;
+                                break;
+                            }
+                        }
+                        if (!Separate) return false;
+                    }
+        }
+        return true;
+    }
+
     FQuat MountPose(FVector Out,int32 Turns)
     {
         const FVector Axle=FMath::Abs(Out.Z)>.5 ? FVector::ForwardVector : FVector::CrossProduct(FVector::UpVector,Out);
@@ -222,7 +260,7 @@ void APBBox::Tick(float Dt)
             return;
         }
     constexpr double FixedStep = 1./120.;
-    Remainder += FMath::Min(double(Dt), .25);
+    Remainder += FMath::Min(double(Dt), .25)*GetGameInstance()->GetSubsystem<UPBBoards>()->PlayRate;
     while (Remainder >= FixedStep)
     {
         const FVector Before = Pos;
@@ -322,6 +360,12 @@ bool APBBox::DriveRoller(FVector Outward)
     for (int32 Face=0; Face<6; ++Face)
         if (FVector::DotProduct(FaceNormal(Face),Outward)>.99)
         {
+            for (const FVector& Axis:{FVector::ForwardVector,FVector::RightVector,FVector::UpVector})
+                if (Room->Blocked(Pos+Axis) && Room->Blocked(Pos-Axis))
+                {
+                    ShowFeedback(TEXT("两侧夹住，无法翻滚 · 先移到开阔处"));
+                    return true;
+                }
             DrumSpeed[Face]=840.f;
             const int32 Id=Stock->OnFace(Face);
             if (Id==INDEX_NONE) return false;
@@ -371,8 +415,7 @@ bool APBBox::WallRoll(FVector Contact,FVector Dir)
     FVector End=Base+Dir;
     End.Z=Base.Z+Initial*Duration-.5*Gravity*Duration*Duration;
     if (bGround && Dir.Z==0. && Room->At(Cell(End),FMath::RoundToInt(Base.Z))) End.Z=Base.Z;
-    for (int I=1;I<=40;++I)
-        if (Room->Blocked(RollPosition(Base,End,-Contact,Duration,I/40.))) return false;
+    if (!RollClear(*Room,Base,End,-Contact,FVector::CrossProduct(-Contact,Dir),Duration)) return false;
     Pos=Base;
     BeforeRoll=Rotation;
     RollNormal=-Contact;
@@ -387,7 +430,7 @@ bool APBBox::RollOneCell(FVector Dir)
 {
     if (!Settled() || !Under() || !FMath::IsNearlyZero(Dir.Z)) return false;
     BeforeRoll = Rotation;
-    if (!Room->ClearArc(Pos,Pos+Dir,.21)) return false;
+    if (!RollClear(*Room,Pos,Pos+Dir,FVector::UpVector,FVector::CrossProduct(FVector::UpVector,Dir),.32)) return false;
     RollNormal=FVector::UpVector;
     RollAxis = FVector::CrossProduct(FVector::UpVector,Dir);
     StartTraversal(EPBPhase::Roll,Pos+Dir,.32);

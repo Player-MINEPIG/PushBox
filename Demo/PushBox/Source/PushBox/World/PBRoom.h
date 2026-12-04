@@ -137,7 +137,6 @@ public:
     bool Blocked(FVector Feet) const;
     bool ClearArc(FVector From,FVector To,double Rise) const;
     bool bLayered=false;
-    bool bFixedKit=false;
     int32 StartHeight=0;
     APBTile* PickTile(FVector Origin,FVector Ray,double MaxDistance) const;
     FVector BoardCenter = FVector::ZeroVector;

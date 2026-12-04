@@ -31,7 +31,7 @@ bool FPBBoard::Read(const FString& Path)
     if (IFileManager::Get().FileSize(*Path)>4194304 || !FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Root) || !Root ||
         !Integer(Root,TEXT("version"),Version,1,2) || !Root->TryGetStringField(TEXT("title"),B.Title) ||
-        !Flag(Root,TEXT("fixedKit"),B.FixedKit) || !Flag(Root,TEXT("sealGyro"),B.Seal) || !Root->TryGetArrayField(TEXT("tiles"),Cells) ||
+        !Flag(Root,TEXT("sealGyro"),B.Seal) || !Root->TryGetArrayField(TEXT("tiles"),Cells) ||
         !Root->TryGetArrayField(TEXT("modules"),Parts) || Cells->Num()>4096 || Parts->Num()>128) return false;
     Root->TryGetStringField(TEXT("hint"),B.Hint);
     for (const auto& V:*Cells)
@@ -66,7 +66,6 @@ bool FPBBoard::Write(const FString& Path) const
     Root->SetStringField(TEXT("title"),Title);
     Root->SetStringField(TEXT("hint"),Hint);
     Root->SetBoolField(TEXT("sealGyro"),Seal);
-    Root->SetBoolField(TEXT("fixedKit"),FixedKit);
     Values Cells,Parts;
     TArray<FIntVector> Keys;
     Tiles.GetKeys(Keys);

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-REWARDS = {3:"Roller", 6:"Gyro", 16:"Vault", 19:"Magnet"}
+REWARDS = {3:"Roller", 6:"Gyro", 16:"Vault", 19:"Magnet", 25:"Thruster"}
 tokens=dict(zip("SE.MI!*+baxAC~B","LiftStart LiftExit Deck Workshop Ice SpeedBump Beacon Toggle BlueGate AmberGate Fuse Anchor Reverse Glide Brake".split()))
 
 
@@ -21,7 +21,7 @@ def boards(rows):
         assert row["n"] == n
         for hard in (False,True):
             plan = row["hard" if hard else "normal"]
-            if "kit" in plan:
+            if len(plan["cells"][0])==4:
                 tiles=[]
                 for x,y,z,t in plan["cells"]:
                     name=tokens[t]
@@ -32,8 +32,8 @@ def boards(rows):
                 ex=next(t for t in tiles if t["exit"])
                 assert not any(t["x"]==ex["x"] and t["y"]==ex["y"] and t["z"]>ex["z"] for t in tiles)
                 yield floor_id(n)+("_Hard" if hard else "")+".json",dict(
-                    version=2,title=f'{n:02}  {row["title"]}',hint=plan["hint"],fixedKit=True,tiles=tiles,
-                    modules=[dict(type="/Script/PushBox.PB"+m,face=-1) for m in plan["kit"]])
+                    version=2,title=f'{n:02}  {row["title"]}',hint=plan["hint"],tiles=tiles,
+                    modules=[dict(type="/Script/PushBox.PB"+m,face=-1) for m in stock])
                 continue
             tiles = []
             for x,y,t in sorted(plan["cells"],key=lambda c:(c[1],c[0])):

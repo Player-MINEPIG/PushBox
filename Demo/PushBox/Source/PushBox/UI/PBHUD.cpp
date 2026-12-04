@@ -289,6 +289,8 @@ void APBHUD::Flight(const APBBox& Box)
     }
     const float Extend=FMath::SmoothStep(0.,.42,Now-TerrainEnteredAt);
     const float RX=Width-192*Extend;
+    const double Rate=Boards()->PlayRate;
+    Button(Width-303,24,98,38,Rate==.5 ? TEXT("0.5×") : Rate==2. ? TEXT("2×") : TEXT("1×"),EAction::Rate);
     Panel(RX,16,212,54,Cyan);
     Label(TEXT("地块图鉴"),RX+101,31,.8,Muted,true);
     Label(Tile ? FPBTileEntry::From(*Tile).Name() : TEXT("悬空"),RX+101,53,1.05,FLinearColor::White,true);
@@ -670,6 +672,7 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
         case EAction::Guide: Overlay=EOverlay::Guide; break;
         case EAction::Resume: Overlay=EOverlay::None; break;
         case EAction::Refit: OpenRefit(); break;
+        case EAction::Rate: Boards()->CycleRate(); break;
         case EAction::Archive: OpenArchive(); break;
         case EAction::CloseArchive: bClosing=true; break;
         case EAction::Restart: Box.Restart(); Overlay=EOverlay::None; break;
