@@ -91,6 +91,11 @@ private:
     EPBPhase State = EPBPhase::RideIn;
     FVector Pos = FVector::ZeroVector, Velocity = FVector::ZeroVector;
     FVector FromPos = FVector::ZeroVector, ToPos = FVector::ZeroVector;
+    void AirStep(double Dt);
+    bool WallRoll(FVector Contact,FVector Direction);
+    FVector RollNormal=FVector::UpVector;
+    bool AirPull=false;
+    double LastHeight=0;
     FIntPoint LastSupport = FIntPoint::ZeroValue;
     FVector ExitVelocity = FVector::ZeroVector;
     FQuat Rotation = FQuat::Identity, BeforeRoll = FQuat::Identity;

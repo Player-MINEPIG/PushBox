@@ -65,6 +65,10 @@ FString UPBBoards::Validate(const FPBBoard& B) const
     int32 Starts=0,Ends=0;
     for (const auto& E:B.Tiles)
     {
+        if (E.Key.Z<0 || E.Key.Z>16) return TEXT("层数超出范围");
+        if (E.Value.Exit)
+            for (int32 Z=E.Key.Z+1;Z<=16;++Z)
+                if (B.Tiles.Contains({E.Key.X,E.Key.Y,Z})) return TEXT("终点正上方必须留空");
         if (E.Key.X < -512 || E.Key.X>512 || E.Key.Y < -512 || E.Key.Y>512) return TEXT("坐标超出范围");
         if (!Surfaces.Contains(E.Value.Surface)) return TEXT("找不到地块资源");
         Starts+=E.Value.Start;
@@ -85,6 +89,7 @@ FString UPBBoards::Validate(const FPBBoard& B) const
 bool UPBBoards::Install(APBRoom& Room,const FPBBoard& B,bool Local)
 {
     if (!Validate(B).IsEmpty()) return false;
+    Room.bFixedKit=B.FixedKit;
     Room.bHasBoardInventory=true;
     Room.BoardInventory.Reset();
     for (const auto& M:B.Modules)
@@ -111,7 +116,7 @@ bool UPBBoards::Install(APBRoom& Room,const FPBBoard& B,bool Local)
     for (TActorIterator<APBTile> It(World);It;++It) It->Destroy();
     for (const auto& E:B.Tiles)
     {
-        const FTransform T(FVector(E.Key.X*Room.CellSize,E.Key.Y*Room.CellSize,0));
+        const FTransform T(FVector(E.Key.X*Room.CellSize,E.Key.Y*Room.CellSize,E.Key.Z*Room.CellSize));
         auto* Tile=World->SpawnActorDeferred<APBTile>(APBTile::StaticClass(),T);
         Tile->Surface=Surfaces[E.Value.Surface];
         Tile->bTurnSocket=E.Value.Socket;
@@ -172,7 +177,15 @@ void UPBBoards::Edit(FPBBoard Board,FString Path)
     Dirty=false;
     Notice.Reset();
     FIntPoint Min(512,512),Max(-512,-512);
-    for (auto& E:Draft.Tiles) { Min=Min.ComponentMin(E.Key); Max=Max.ComponentMax(E.Key); }
+    Layer=0;
+    SideView=false;
+    for (auto& E:Draft.Tiles)
+    {
+        const FIntPoint XY(E.Key.X,E.Key.Y);
+        Min=Min.ComponentMin(XY);
+        Max=Max.ComponentMax(XY);
+        if (E.Value.Start) Layer=E.Key.Z;
+    }
     Center=(Min+Max)/2;
     Zoom=FMath::Clamp(440/FMath::Max(1,(Max-Min).GetMax()+3),12,54);
 }

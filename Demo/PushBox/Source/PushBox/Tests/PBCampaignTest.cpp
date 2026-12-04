@@ -21,8 +21,6 @@ namespace
         explicit FPlayCampaign(FAutomationTestBase& InTest) : Test(InTest) {}
         virtual bool Update() override
         {
-            static const FName Floors[] = {TEXT("01_Ignition"),TEXT("02_Reorient"),TEXT("03_Drift"),TEXT("04_Momentum")};
-            const FName Expected=Stage<4 ? Floors[Stage] : FName(*FString::Printf(TEXT("%02d_Orbital"),Stage+1));
             APBBox* Box = nullptr;
             for (const FWorldContext& Context : GEngine->GetWorldContexts())
             {
@@ -31,7 +29,10 @@ namespace
                 Box = Cast<APBBox>(World->GetFirstPlayerController()->GetPawn());
                 if (Box) break;
             }
-            if (!Box || !Box->Inventory() || Box->Floor()->FloorId != Expected)
+            const auto* Room=Box ? Box->Floor() : nullptr;
+            const FName Expected=Room && Room->Campaign && Room->Campaign->Floors.IsValidIndex(Stage)
+                ? Room->Campaign->Floors[Stage].FloorId : NAME_None;
+            if (!Box || !Box->Inventory() || !Room || Expected.IsNone() || Room->FloorId != Expected)
             {
                 if (FPlatformTime::Seconds() < Deadline) return false;
                 Test.AddError(FString::Printf(TEXT("Timed out waiting for real game floor %s"),*Expected.ToString()));
@@ -48,7 +49,7 @@ namespace
             auto Mesh=[Box](const TCHAR* Name) { return CastChecked<UStaticMeshComponent>(Box->GetDefaultSubobjectByName(Name)); };
             Advance(120);
             Test.TestTrue(TEXT("Start platform offers refitting"),Box->CanRefit());
-            Test.TestEqual(TEXT("Cumulative rewards"),Box->Inventory()->Items().Num(),Stage<3 ? 1 : Stage<6 ? 2 : Stage<16 ? 3 : Stage<19 ? 4 : 5);
+            if (!Room->bFixedKit) Test.TestEqual(TEXT("Cumulative rewards"),Box->Inventory()->Items().Num(),Stage<3 ? 1 : Stage<6 ? 2 : Stage<16 ? 3 : Stage<19 ? 4 : 5);
             if (Stage==0)
             {
                 Test.TestEqual(TEXT("Starter requires manual fitting"),Box->Inventory()->Items()[0].Face,INDEX_NONE);
@@ -289,8 +290,8 @@ namespace
                     Test.TestFalse(TEXT("Re-entered socket can rotate again"),Box->FaceNormal(0).Equals(Turned,.01));
                     Box->Restart(); Advance(125);
                 }
-                FitWorld(0,TEXT("西"));
-                if (Stage>=6) FitWorld(2,TEXT("下"));
+                if (!Room->bFixedKit) FitWorld(0,TEXT("西"));
+                if (Stage>=6 && !Room->bFixedKit) FitWorld(2,TEXT("下"));
                 if (Stage==4)
                 {
                     FitWorld(0,TEXT("上"));

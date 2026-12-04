@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "title": "29  空中接驳",
+  "hint": "一只喷口朝下，另一只朝西，磁引器朝东。起跳到一层时吸向磁锚，落稳后向东再走一格。",
+  "fixedKit": true,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}

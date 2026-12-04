@@ -14,7 +14,7 @@ namespace
     enum Command
     {
         OpenEditor=1,LocalFiles,Templates,NewBoard,Save,Play,Undo,Redo,EditTitle,Hint,Seal,
-        Prev,Next,PrevBrush,NextBrush,PrevPart,NextPart,Erase,Socket,Roll,Confirm,Cancel,
+        Prev,Next,PrevBrush,NextBrush,PrevPart,NextPart,Erase,Socket,Roll,Confirm,Cancel,LayerUp,LayerDown,View,
         BrushBase=1000,PlusBase=10000,MinusBase=20000,EditBase=30000,PlayBase=40000
     };
     constexpr int32 BrushesPerPage=9;
@@ -29,9 +29,9 @@ namespace
     {
         FPBBoard B;
         B.Title=TEXT("新关卡");
-        B.Tiles.Add({0,0},FPBCell{Lift(true),true});
-        B.Tiles.Add({1,0},FPBCell{Deck});
-        B.Tiles.Add({2,0},FPBCell{Lift(false),false,true});
+        B.Tiles.Add({0,0,0},FPBCell{Lift(true),true});
+        B.Tiles.Add({1,0,0},FPBCell{Deck});
+        B.Tiles.Add({2,0,0},FPBCell{Lift(false),false,true});
         B.Modules.Add(FPBPart{UPBThruster::StaticClass()->GetPathName()});
         return B;
     }
@@ -85,6 +85,13 @@ void APBHUD::CommitBoardText(const FText& Text,ETextCommit::Type Method)
 void APBHUD::BoardCommand(int32 Id)
 {
     auto& S=*Boards();
+    if (Id==LayerUp || Id==LayerDown || Id==View)
+    {
+        Painting=false;
+        if (Id==View) S.SideView=!S.SideView;
+        else S.Layer=FMath::Clamp(S.Layer+(Id==LayerUp ? 1 : -1),0,16);
+        return;
+    }
     auto* Campaign=CatalogCampaign();
     if (!Campaign || Campaign->Floors.IsEmpty()) return;
     S.Catalog(Campaign);
@@ -197,6 +204,9 @@ bool APBHUD::PaintInput(APlayerController& PC)
     if (Overlay!=EOverlay::Editor || Pending) { Painting=false; return false; }
     auto& S=*Boards();
     auto Press=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
+    if (Press(EKeys::PageUp)) BoardCommand(LayerUp);
+    if (Press(EKeys::PageDown)) BoardCommand(LayerDown);
+    if (Press(EKeys::V)) BoardCommand(View);
     if (Press(EKeys::Left)) S.Center.Y-=3;
     if (Press(EKeys::Right)) S.Center.Y+=3;
     if (Press(EKeys::Up)) S.Center.X+=3;
@@ -208,10 +218,11 @@ bool APBHUD::PaintInput(APlayerController& PC)
         if (Press(EKeys::S)) BoardCommand(Save);
     }
     float X,Y;
-    if (!PC.GetMousePosition(X,Y) || X/Scale<245 || X/Scale>Width-245 || Y/Scale<94 || Y/Scale>Height-66)
+    if (!PC.GetMousePosition(X,Y) || X/Scale<245 || X/Scale>Width-245 || Y/Scale<128 || Y/Scale>Height-66)
     { Painting=false; return false; }
     const auto D=(FVector2D(X,Y)/Scale-Origin(Width,Height))/S.Zoom;
-    const FIntPoint P=S.Center+FIntPoint(FMath::RoundToInt(-D.Y),FMath::RoundToInt(D.X));
+    const double Row=-D.Y/(S.SideView ? .52 : 1.);
+    const FIntPoint P=S.Center+FIntPoint(FMath::RoundToInt(Row),FMath::RoundToInt(D.X-(S.SideView ? .38*Row : 0.)));
     const bool Right=PC.IsInputKeyDown(EKeys::RightMouseButton);
     if (!Right && !PC.IsInputKeyDown(EKeys::LeftMouseButton)) { Painting=false; return false; }
     return PaintCell(P,Right,Press(EKeys::LeftMouseButton) || Press(EKeys::RightMouseButton));
@@ -226,11 +237,12 @@ bool APBHUD::PaintCell(FIntPoint P,bool Right,bool Pressed)
         S.Snapshot();
         Painting=true;
         LastPaint=P;
-        const auto* C=S.Draft.Tiles.Find(P);
+        const auto* C=S.Draft.Tiles.Find({P.X,P.Y,S.Layer});
         Erasing=C && ((Brush==SocketTool && C->Socket) || (Brush==RollTool && C->Roll));
     }
     auto& Tiles=S.Draft.Tiles;
-    auto Paint=[&](FIntPoint Cell){
+    auto Paint=[&](FIntPoint XY){
+        const FIntVector Cell(XY.X,XY.Y,S.Layer);
         if (FMath::Max(FMath::Abs(Cell.X),FMath::Abs(Cell.Y))>512) return;
         if (Right || Brush==Rubber) { Tiles.Remove(Cell); return; }
         if (Brush==SocketTool || Brush==RollTool)
@@ -241,6 +253,14 @@ bool APBHUD::PaintCell(FIntPoint P,bool Right,bool Pressed)
         if (!S.Brushes.IsValidIndex(Brush) || (!Tiles.Contains(Cell) && Tiles.Num()>=4096)) return;
         const auto& Key=S.Brushes[Brush];
         const bool Start=Key==Lift(true),End=Key==Lift(false);
+        for (const auto& E:Tiles)
+            if (E.Key.X==Cell.X && E.Key.Y==Cell.Y &&
+                ((End && E.Key.Z>Cell.Z) || (E.Value.Exit && E.Key.Z<Cell.Z)))
+            {
+                S.Notice=TEXT("终点上方必须留空，请先移走遮挡地块");
+                return;
+            }
+        S.Notice.Reset();
         if (Start || End)
             for (auto& E:Tiles)
                 if (E.Key!=Cell && ((Start && E.Value.Start) || (End && E.Value.Exit)))
@@ -338,36 +358,85 @@ void APBHUD::BoardScreen()
         if (B.Seal) Btn(R,625,198,TEXT("解除回转盘封印"),Seal);
         const auto O=Origin(Width,Height);
         const int32 Z=S.Zoom;
-        const int32 Rows=FMath::FloorToInt((Height*.5-81)/Z-.5);
-        const int32 Cols=FMath::FloorToInt((Mid-245)/Z-.5);
-        float MouseX=0,MouseY=0;
-        const bool Hover=GetOwningPlayerController()->GetMousePosition(MouseX,MouseY);
-        for (int32 I=-Rows;I<=Rows;++I)
-            for (int32 J=-Cols;J<=Cols;++J)
+        Btn(Mid-202,80,70,TEXT("下层"),LayerDown);
+        Label(FString::Printf(TEXT("第 %d 层"),S.Layer),Mid-72,99,1.05,Aqua,true);
+        Btn(Mid-12,80,70,TEXT("上层"),LayerUp);
+        Btn(Mid+78,80,132,S.SideView ? TEXT("切回俯视") : TEXT("斜侧视图"),View);
+        float MX=0,MY=0;
+        const bool Hover=GetOwningPlayerController()->GetMousePosition(MX,MY);
+        const double Depth=S.SideView ? .52 : 1.,Skew=S.SideView ? .38 : 0.;
+        const double Row=(O.Y-MY/Scale)/(Z*Depth);
+        const int32 HI=FMath::RoundToInt(Row),HJ=FMath::RoundToInt((MX/Scale-O.X)/Z-Skew*Row);
+        auto DrawCell=[&](int32 I,int32 J,int32 L,const FPBCell* C)
+        {
+            const FVector2D P=O+FVector2D(J+I*Skew,-I*Depth-(L-S.Layer)*1.18)*Z;
+            if (P.X<245+Z*.7 || P.X>Width-245-Z*.7 || P.Y<128+Z*.5 || P.Y>Height-66-Z*.5) return;
+            auto* Surface=C ? S.Surfaces.FindRef(C->Surface).Get() : nullptr;
+            FLinearColor Tint=Surface ? Surface->Color : FLinearColor(.016,.032,.048);
+            if (C && C->Start) Tint=Aqua;
+            if (C && C->Exit) Tint=Gold;
+            const bool Active=L==S.Layer;
+            if (!Active) { Tint*=.48f; Tint.A=1.; }
+            const FVector2D A(Z*.47,0),D(Skew*Z*.47,-Depth*Z*.47);
+            if (S.SideView)
             {
-                const float X=O.X+J*Z,Y=O.Y-I*Z;
-                const auto* C=B.Tiles.Find(S.Center+FIntPoint(I,J));
-                const auto* Surface=C ? S.Surfaces.FindRef(C->Surface).Get() : nullptr;
-                FLinearColor Tint=Surface ? Surface->Color : FLinearColor(.016,.032,.048);
-                if (C && C->Start) Tint=Aqua;
-                if (C && C->Exit) Tint=Gold;
-                if (Hover && FMath::Abs(MouseX/Scale-X)<Z*.5 && FMath::Abs(MouseY/Scale-Y)<Z*.5)
+                auto Outline=[&](FLinearColor Color,float Weight)
                 {
-                    Rect(X-Z*.5,Y-Z*.5,Z-2,Z-2,Aqua);
-                    Rect(X-Z*.5+2,Y-Z*.5+2,Z-6,Z-6,Tint);
+                    Line(P-A-D,P+A-D,Color,Weight); Line(P+A-D,P+A+D,Color,Weight);
+                    Line(P+A+D,P-A+D,Color,Weight); Line(P-A+D,P-A-D,Color,Weight);
+                };
+                if (C)
+                {
+                    const double Drop=Z*(L>0 ? .88 : .2);
+                    for (double H=1;H<Drop;H+=1)
+                    {
+                        const FVector2D Down(0,H);
+                        Line(P-D-A+Down,P-D+A+Down,Tint*.42f,1.6);
+                        Line(P-D+A+Down,P+D+A+Down,Tint*.65f,1.6);
+                    }
+                    for (double H=-D.Y;H>=D.Y;H-=1)
+                    {
+                        const auto Q=P+D*(H/D.Y);
+                        Line(Q-A,Q+A,Tint,1.5);
+                    }
                 }
-                else Rect(X-Z*.5,Y-Z*.5,Z-2,Z-2,Tint);
-                if (!C) continue;
-                FString Name=C->Start ? TEXT("起") : C->Exit ? TEXT("终") : Surface ? Surface->Label.ToString().Left(2) : TEXT("?");
-                if (C->Surface==Deck) Name.Reset();
-                const bool RollSwitch=C->Roll && Surface && Surface->Circuit==EPBCircuit::Switch;
-                const bool Turn=Surface && (C->Socket || Surface->Trait==EPBDeckTrait::Reverse);
-                const FString Marks=FString(Turn ? (Surface->TurnSign()>0 ? TEXT("顺") : TEXT("逆")) : TEXT(""))+(RollSwitch ? TEXT("R+") : C->Roll ? TEXT("R") : TEXT(""));
-                const auto Ink=Tint.GetLuminance()>.36 ? FLinearColor::Black : FLinearColor::White;
-                Label(Name,X,Y-(Marks.IsEmpty()?0:Z*.15),FMath::Min(1.f,Z/42.f),Ink,true);
-                Label(Marks,X,Y+Z*.22,FMath::Min(.9f,Z/45.f),Ink,true);
+                Outline(Active && C ? Aqua : FLinearColor(.045,.12,.16),Active && C ? 1.6f : .7f);
             }
-        Label(TEXT("左键绘制    右键擦除    滚轮缩放    方向键平移    点击名称改名"),Mid,Height-43,.87,Grey,true);
+            else Rect(P.X-A.X,P.Y+D.Y,A.X*2,-D.Y*2,Tint);
+            if (Active && Hover && I==HI && J==HJ)
+            {
+                Line(P-A-D,P+A-D,Aqua,2); Line(P+A-D,P+A+D,Aqua,2);
+                Line(P+A+D,P-A+D,Aqua,2); Line(P-A+D,P-A-D,Aqua,2);
+            }
+            if (!C) return;
+            FString Name=C->Start ? TEXT("起") : C->Exit ? TEXT("终") : Surface ? Surface->Label.ToString().Left(2) : TEXT("?");
+            if (C->Surface==Deck) Name.Reset();
+            const auto Ink=Tint.GetLuminance()>.36 ? FLinearColor::Black : FLinearColor::White;
+            if (Surface && (C->Socket || Surface->Trait==EPBDeckTrait::Reverse)) Name+=Surface->TurnSign()>0 ? TEXT("顺") : TEXT("逆");
+            if (C->Roll) Name+=Surface && Surface->Circuit==EPBCircuit::Switch ? TEXT("R+") : TEXT("R");
+            if (!Active) Name+=FString::Printf(TEXT(" %d"),L);
+            Label(Name,P.X,P.Y,FMath::Min(.95f,Z/(S.SideView ? 52.f : 42.f)),Ink,true);
+        };
+        const int32 Rows=FMath::CeilToInt(Height/(Z*Depth)*.5);
+        const int32 Cols=FMath::CeilToInt(Mid/Z+Rows*Skew);
+        for (int32 I=Rows;I>=-Rows;--I)
+            for (int32 J=-Cols;J<=Cols;++J)
+                DrawCell(I,J,S.Layer,S.SideView ? nullptr : B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
+        if (S.SideView)
+        {
+            TArray<FIntVector> Cells;
+            B.Tiles.GetKeys(Cells);
+            Cells.Sort([&](FIntVector A,FIntVector B)
+            {
+                if ((A.Z==S.Layer)!=(B.Z==S.Layer)) return B.Z==S.Layer;
+                if (A.X!=B.X) return A.X>B.X;
+                if (A.Z!=B.Z) return A.Z<B.Z;
+                return A.Y<B.Y;
+            });
+            for (const auto& Cell:Cells)
+                DrawCell(Cell.X-S.Center.X,Cell.Y-S.Center.Y,Cell.Z,B.Tiles.Find(Cell));
+        }
+        Label(TEXT("PgUp / PgDn 换层    V 切视角    仅编辑当前层    右键擦除    滚轮缩放    方向键平移"),Mid,Height-43,.87,Grey,true);
     }
     Label(S.Notice,Mid,Height-17,.93,Gold,true);
     if (Pending || NameDialog || !PendingDeletePath.IsEmpty())

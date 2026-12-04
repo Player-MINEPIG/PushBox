@@ -204,7 +204,7 @@ APBTile* APBRoom::PickTile(FVector Origin,FVector Ray,double MaxDistance) const
     for (const auto& Pair:Tiles)
     {
         const FVector AtWorld=Pair.Value->GetActorLocation();
-        const FBox Bounds(AtWorld+FVector(-49,-49,-24),AtWorld+FVector(49,49,.2));
+        const FBox Bounds(AtWorld+FVector(-49,-49,Pair.Key.Z ? -100 : -24),AtWorld+FVector(49,49,.2));
         FVector Hit,Normal;
         float T;
         if (FMath::LineExtentBoxIntersection(Bounds,Origin,End,FVector::ZeroVector,Hit,Normal,T))
@@ -216,10 +216,31 @@ APBTile* APBRoom::PickTile(FVector Origin,FVector Ray,double MaxDistance) const
     return Picked;
 }
 
-APBTile* APBRoom::At(FIntPoint Cell) const
+APBTile* APBRoom::At(FIntPoint Cell,int32 Height) const
 {
-    const auto* Found = Tiles.Find(Cell);
+    const auto* Found = Tiles.Find({Cell.X,Cell.Y,Height});
     return Found ? Found->Get() : nullptr;
+}
+
+// Raised decks occupy the cell below their walking surface.
+bool APBRoom::Blocked(FVector Feet) const
+{
+    const FIntPoint XY=Grid(Feet*CellSize);
+    const int32 Bottom=FMath::FloorToInt(Feet.Z+.001);
+    for (int32 H=Bottom+1;H<=Bottom+2;++H)
+        if (Feet.Z+.9>H-1.+.001 && Feet.Z<H-.001 && At(XY,H)) return true;
+    return false;
+}
+
+bool APBRoom::ClearArc(FVector From,FVector To,double Rise) const
+{
+    const int32 Steps=FMath::CeilToInt((FVector::Distance(From,To)+Rise+1)*12);
+    for (int32 I=1;I<=Steps;++I)
+    {
+        const double T=double(I)/Steps;
+        if (Blocked(FMath::Lerp(From,To,T)+FVector::UpVector*(4*Rise*T*(1-T)))) return false;
+    }
+    return true;
 }
 
 bool APBRoom::IndexTiles()
@@ -230,6 +251,7 @@ bool APBRoom::IndexTiles()
         return false;
     }
     UsedSocket=nullptr;
+    bLayered=false;
     Tiles.Empty();
     FBox Bounds(ForceInit);
     for (TActorIterator<APBTile> It(GetWorld()); It; ++It)
@@ -237,24 +259,77 @@ bool APBRoom::IndexTiles()
         APBTile* Tile = *It;
         if (Tile->ActorHasTag(TEXT("ArchivePreview"))) continue;
         const FVector P = Tile->GetActorLocation();
-        const FIntPoint Cell = Grid(P);
+        const FIntVector Cell=FIntVector(Grid(P).X,Grid(P).Y,FMath::RoundToInt(P.Z/CellSize));
         if (!Tile->Surface || Tiles.Contains(Cell) || !FMath::IsNearlyEqual(P.X,Cell.X*CellSize,.1) ||
-            !FMath::IsNearlyEqual(P.Y,Cell.Y*CellSize,.1) || !FMath::IsNearlyZero(P.Z,.1))
+            !FMath::IsNearlyEqual(P.Y,Cell.Y*CellSize,.1) || !FMath::IsNearlyEqual(P.Z,Cell.Z*CellSize,.1))
         {
             UE_LOG(LogTemp, Error, TEXT("Invalid tile %s in floor %s"), *Tile->GetName(), *FloorId.ToString());
             return false;
         }
         Tiles.Add(Cell, Tile);
+        if (Tile==StartTile) StartHeight=Cell.Z;
+        if (Cell.Z>0)
+        {
+            bLayered=true;
+            auto* Wall=NewObject<UStaticMeshComponent>(Tile);
+            Wall->SetupAttachment(Tile->GetRootComponent());
+            Wall->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+            Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Wall->SetRelativeLocation(FVector(0,0,-58));
+            Wall->SetRelativeScale3D(FVector(.98,.98,.84));
+            PBModel::Paint(Wall,FLinearColor(.016,.042,.078));
+            Wall->RegisterComponent();
+            auto Trim=[&](FLinearColor Color)
+            {
+                auto* Parts=NewObject<UInstancedStaticMeshComponent>(Tile);
+                Parts->SetupAttachment(Tile->GetRootComponent());
+                Parts->SetStaticMesh(Wall->GetStaticMesh());
+                Parts->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                PBModel::Paint(Parts,Color);
+                Parts->RegisterComponent();
+                return Parts;
+            };
+            auto* Frame=Trim(FLinearColor(.064,.14,.22));
+            auto* Light=Trim(FLinearColor(.035,.68,.8));
+            // Read the landing height from either camera orbit without covering the deck glyph.
+            for (int Side=0;Side<4;++Side)
+            {
+                const FRotator Facing(0.,Side*90.,0.);
+                auto Bar=[&](UInstancedStaticMeshComponent* Parts,FVector Offset,FVector Size)
+                {
+                    Parts->AddInstance(FTransform(Facing,Facing.RotateVector(Offset),Size/100.));
+                };
+                Bar(Frame,{49,0,-30},{1,94,5});
+                Bar(Frame,{49,0,-92},{1,94,6});
+                for (double Y:{-41.,41.})
+                {
+                    Bar(Frame,{49,Y,-61},{1,7,60});
+                    Bar(Light,{49.6,Y,-61},{.4,1.5,24});
+                }
+                Bar(Light,{49.6,0,-92},{.4,20,1.5});
+                auto* Number=NewObject<UTextRenderComponent>(Tile);
+                Number->SetupAttachment(Tile->GetRootComponent());
+                Number->SetRelativeLocation(Facing.Vector()*49.2+FVector(0,0,-59));
+                Number->SetRelativeRotation(Facing);
+                Number->SetHorizontalAlignment(EHTA_Center);
+                Number->SetVerticalAlignment(EVRTA_TextCenter);
+                Number->SetWorldSize(38);
+                Number->SetText(FText::AsNumber(Cell.Z));
+                Number->SetTextRenderColor(FColor(126,225,240));
+                Number->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Number->RegisterComponent();
+            }
+        }
         Bounds += P;
     }
     if (FloorId.IsNone() || !StartTile || !ExitTile || StartTile == ExitTile ||
-        At(Grid(StartTile->GetActorLocation())) != StartTile || At(Grid(ExitTile->GetActorLocation())) != ExitTile)
+        At(Grid(StartTile->GetActorLocation()),StartHeight) != StartTile || At(Grid(ExitTile->GetActorLocation()),FMath::RoundToInt(ExitTile->GetActorLocation().Z/CellSize)) != ExitTile)
     {
         UE_LOG(LogTemp, Error, TEXT("Invalid floor endpoints: %s"), *GetName());
         return false;
     }
     BoardCenter = Bounds.GetCenter();
-    BoardSpan = Bounds.GetSize().Size2D() + CellSize;
+    BoardSpan = Bounds.GetSize().Size() + CellSize;
     ResetCircuit();
     return true;
 }

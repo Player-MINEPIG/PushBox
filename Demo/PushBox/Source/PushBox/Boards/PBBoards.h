@@ -17,8 +17,8 @@ struct FPBPart
 struct FPBBoard
 {
     FString Title, Hint;
-    bool Seal=false;
-    TMap<FIntPoint,FPBCell> Tiles;
+    bool Seal=false, FixedKit=false;
+    TMap<FIntVector,FPBCell> Tiles;
     TArray<FPBPart> Modules;
     bool Read(const FString& File);
     bool Write(const FString& File) const;
@@ -56,5 +56,7 @@ public:
     bool HasDraft=false, Dirty=false, FromEditor=false, BrowseOfficial=false;
     EPBReturn ReturnTo=EPBReturn::None;
     FIntPoint Center=FIntPoint::ZeroValue;
+    int32 Layer=0;
+    bool SideView=false;
     int32 Zoom=38, Page=0;
 };

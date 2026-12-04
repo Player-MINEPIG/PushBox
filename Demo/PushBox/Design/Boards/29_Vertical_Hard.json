@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "title": "29  空中接驳",
+  "hint": "低处的近锚会把你带进死路。向上起跳，越过近锚的高度后吸远锚。留一只朝北喷口，向南取灯再落向电梯。",
+  "fixedKit": true,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}

@@ -63,7 +63,7 @@ void APBHUD::RefitMap(const APBBox& Box)
 
     // In world space -Y is north and +X is east.
     FBox2D Bounds(ForceInit);
-    for (const auto& Pair:Room.MapTiles()) Bounds+=FVector2D(Pair.Key);
+    for (const auto& Pair:Room.MapTiles()) Bounds+=FVector2D(Pair.Key.X,Pair.Key.Y);
     if (!Bounds.bIsValid) return;
     const FVector2D Cells=Bounds.GetSize()+FVector2D(1,1);
     const double Pitch=FMath::Min((S.X-68)/Cells.X,(S.Y-68)/Cells.Y);
@@ -71,11 +71,14 @@ void APBHUD::RefitMap(const APBBox& Box)
     const double Side=Pitch*.9;
     for (const auto& Pair:Room.MapTiles())
     {
-        const FVector2D At=Center+(FVector2D(Pair.Key)-Bounds.GetCenter())*Pitch;
+        const FVector2D At=Center+(FVector2D(Pair.Key.X,Pair.Key.Y)-Bounds.GetCenter())*Pitch;
         const APBTile* Tile=Pair.Value;
         const FLinearColor Color=Tile==Room.ExitTile ? ActivePage->ExitColor :
             (Tile->Surface ? Tile->Surface->Color : Steel);
         Rect(At.X-Side*.5,At.Y-Side*.5,Side,Side,Color);
+        if (Room.bLayered && Side>15.)
+            Label(FString::FromInt(Pair.Key.Z),At.X,At.Y-Side*.26,FMath::Min(.95,Side/36.),
+                  Color.GetLuminance()>.35 ? FLinearColor::Black : FLinearColor::White,true);
     }
     const FVector2D Here=Center+(FVector2D(APBRoom::Grid(Box.GetActorLocation()))-Bounds.GetCenter())*Pitch;
     const double Marker=FMath::Clamp(Pitch*.46,5.,22.);

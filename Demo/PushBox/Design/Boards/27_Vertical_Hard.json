@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "title": "27  墙是支点",
+  "hint": "借东墙升高，却要落到西侧。把喷口装在顶面，东侧滚筒向上翻后，喷口正好朝东。离墙后取灯，再向西离站。",
+  "fixedKit": true,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    }
+  ]
+}

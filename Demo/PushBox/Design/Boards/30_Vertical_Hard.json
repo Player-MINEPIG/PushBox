@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "title": "30  借壁升轨",
+  "hint": "二层近锚下方没有归路。底喷起跳，借西墙向上翻，等惯性把箱底送到三层再向南磁引。此时喷口朝东，向西取灯，继续向西落到一层电梯。",
+  "fixedKit": true,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 2,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "z": 3,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": -1,
+      "y": 4,
+      "z": 3,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": -2,
+      "y": 4,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    }
+  ]
+}

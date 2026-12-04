@@ -30,18 +30,18 @@ bool FPBBoard::Read(const FString& Path)
     int32 Version;
     if (IFileManager::Get().FileSize(*Path)>4194304 || !FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Root) || !Root ||
-        !Integer(Root,TEXT("version"),Version,1,1) || !Root->TryGetStringField(TEXT("title"),B.Title) ||
-        !Flag(Root,TEXT("sealGyro"),B.Seal) || !Root->TryGetArrayField(TEXT("tiles"),Cells) ||
+        !Integer(Root,TEXT("version"),Version,1,2) || !Root->TryGetStringField(TEXT("title"),B.Title) ||
+        !Flag(Root,TEXT("fixedKit"),B.FixedKit) || !Flag(Root,TEXT("sealGyro"),B.Seal) || !Root->TryGetArrayField(TEXT("tiles"),Cells) ||
         !Root->TryGetArrayField(TEXT("modules"),Parts) || Cells->Num()>4096 || Parts->Num()>128) return false;
     Root->TryGetStringField(TEXT("hint"),B.Hint);
     for (const auto& V:*Cells)
     {
         if (V->Type!=EJson::Object) return false;
         const auto O=V->AsObject();
-        FIntPoint P;
+        FIntVector P(0,0,0);
         FPBCell C;
         if (!Integer(O,TEXT("x"),P.X,-512,512) || !Integer(O,TEXT("y"),P.Y,-512,512) ||
-            B.Tiles.Contains(P) || !O->TryGetStringField(TEXT("surface"),C.Surface) ||
+            (O->HasField(TEXT("z")) && !Integer(O,TEXT("z"),P.Z,0,16)) || B.Tiles.Contains(P) || !O->TryGetStringField(TEXT("surface"),C.Surface) ||
             !Flag(O,TEXT("start"),C.Start) || !Flag(O,TEXT("exit"),C.Exit) ||
             !Flag(O,TEXT("socket"),C.Socket) || !Flag(O,TEXT("roll"),C.Roll)) return false;
         B.Tiles.Add(P,C);
@@ -62,20 +62,22 @@ bool FPBBoard::Read(const FString& Path)
 bool FPBBoard::Write(const FString& Path) const
 {
     auto Root=MakeShared<FJsonObject>();
-    Root->SetNumberField(TEXT("version"),1);
+    Root->SetNumberField(TEXT("version"),2);
     Root->SetStringField(TEXT("title"),Title);
     Root->SetStringField(TEXT("hint"),Hint);
     Root->SetBoolField(TEXT("sealGyro"),Seal);
+    Root->SetBoolField(TEXT("fixedKit"),FixedKit);
     Values Cells,Parts;
-    TArray<FIntPoint> Keys;
+    TArray<FIntVector> Keys;
     Tiles.GetKeys(Keys);
-    Keys.Sort([](FIntPoint A,FIntPoint B){return A.X==B.X ? A.Y<B.Y : A.X<B.X;});
-    for (FIntPoint P:Keys)
+    Keys.Sort([](FIntVector A,FIntVector B){return A.Z!=B.Z ? A.Z<B.Z : A.X==B.X ? A.Y<B.Y : A.X<B.X;});
+    for (FIntVector P:Keys)
     {
         const auto& C=Tiles[P];
         auto O=MakeShared<FJsonObject>();
         O->SetNumberField(TEXT("x"),P.X);
         O->SetNumberField(TEXT("y"),P.Y);
+        O->SetNumberField(TEXT("z"),P.Z);
         O->SetStringField(TEXT("surface"),C.Surface);
         O->SetBoolField(TEXT("start"),C.Start);
         O->SetBoolField(TEXT("exit"),C.Exit);
