@@ -72,4 +72,6 @@ def write_routes(rows,hard):
         row[field]=moves
         guide.append("")
     (DESIGN/("HardPlans.json" if hard else "FlightPlans.json")).write_text(json.dumps(rows,ensure_ascii=False,separators=(",",":")),encoding="utf8")
-    (DESIGN.parents[2]/"Docs"/("困难航线决策复核.md" if hard else "百层逐步推演.md")).write_text("\n".join(guide),encoding="utf8")
+    archive = DESIGN.parents[2]/".local"/"legacy-reviews"
+    archive.mkdir(parents=True, exist_ok=True)
+    (archive/("hard.md" if hard else "normal.md")).write_text("\n".join(guide),encoding="utf8")

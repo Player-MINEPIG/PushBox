@@ -17,7 +17,9 @@
 | WBP_TextEntry | 关卡名称和提示的输入框 Entry、操作说明 |
 | WBP_Editor | 返回、提示、新建、打开、撤销、重做、保存、试玩 |
 
-## 例子：移动小地图
+静态控件在 Designer 中改。动态棋盘绘制和拾取查 `Source/PushBox/UI/PBBoardScreen.cpp`，攻略查同目录的 `PBGuide.cpp`。改完同时检查 Designer 和运行画面，尤其要在缩放后点击控件边缘。
+
+## 移动小地图
 
 1. 打开 WBP_Refit，切到 Designer，在层级中选中 Slot_Map。
 2. 在 Canvas Panel Slot 中改位置和尺寸。默认左上角坐标为 (18, 62)，尺寸为 174 × 142。给左侧装配列表留出空间。
@@ -30,7 +32,7 @@
 
 按 Esc 打开暂停菜单，点击攻略。左图按世界方位标出本阶段需要安装的组件和翻滚箭头。图示固定在本次装配时的朝向，翻滚或回转后无需照图复原。右侧按移动方向描述推进、翻滚、回转、跨越和磁引，标明落点，时间按 0.5× 速率换算，从上一次动作触发开始计时。用按钮或滚轮翻页，同一关重新打开时保留页码。自制关卡继续分页显示作者填写的文字。
 
-战役攻略由 `Design/course_guides.py` 读取 `Course.json` 的普通和困难回放生成。平面关根据移动、翻滚和转座推算各次装配，立体关的观察提示在 `AIR` 中按触发顺序维护。在工程目录执行 `python Design/export_boards.py` 同步棋盘与 `Design/Guides.json`，再执行 `python Design/check_course.py` 核对。不要直接修改生成文件。六面顺序为东、南、西、北、顶、底，空字符串表示无需安装，内部编号用于查找组件图标和名称，后可附翻滚方向。攻略不显示设备按键。
+战役攻略由 `Design/course_guides.py` 读取 `Course.json` 的普通和困难回放生成。平面关根据移动、翻滚和转座推算各次装配，立体关的观察提示在 `AIR` 中按触发顺序维护。若改了布局或回放，先按[战役制作流程](关卡实现与扩展.md)重新生成全部数据。只改攻略文案时，在工程目录执行 `python Design/export_boards.py` 同步棋盘与 `Design/Guides.json`，再执行 `python Design/check_course.py` 核对，再运行 `python Design/review_course.py` 同步逐关示例。不要直接修改生成文件。六面顺序为东、南、西、北、顶、底，空字符串表示无需安装，内部编号用于查找组件图标和名称，后可附翻滚方向。攻略不显示设备按键。
 
 `PBGuide.cpp` 控制两栏、翻页和每页行数。每次改装另起一页，续页重复本阶段装配图，连按动作尽量放在一起。用 Game 地图参数 `?PBIndex=12` 检查普通 13 的多次改装与续页，用 `?PBIndex=28?PBHard=1` 检查困难 29 的空中操作。运行 `PushBox.Game.Guide`，加 `-CampaignPreview` 可逐页截图。
 
