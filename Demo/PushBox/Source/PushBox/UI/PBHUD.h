@@ -58,6 +58,8 @@ private:
     int32 Brush=-1, PalettePage=0, PartPage=0, Pending=0;
     FString PendingDeletePath;
     bool Painting=false, Erasing=false;
+    double BoardYaw=24., BoardPitch=32.;
+    TOptional<FVector2D> OrbitMouse;
     FIntPoint LastPaint=FIntPoint::ZeroValue;
     UPROPERTY(Transient) TObjectPtr<class UUserWidget> NameDialog;
     bool bEditingHint=false;
