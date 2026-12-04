@@ -13,6 +13,14 @@
 | 修改标题页、按钮、地图和攻略界面 | [UMG 界面编辑](Docs/UMG界面编辑.md) |
 | 配置开发环境、编译、测试和协作 | [项目协作约定](AGENTS.md) |
 
+## Windows 试玩版
+
+从 [GitHub Releases](https://github.com/Player-MINEPIG/PushBox/releases/latest) 下载 Windows ZIP，完整解压后运行 `PushBox.exe`。
+
+发布前在 UE 的 Project Settings → Description → Project Version 填写新的三段版本号（例如 `0.1.0`），随代码提交到 `dev`。负责人将 PR 合入 `main` 后，Actions 使用本机 Windows 运行器和 GitHub CLI 打包 Win64 Shipping，按合并提交创建对应标签（例如 `v0.1.0`）和 Release。直接推送、创建标签或关闭未合并的 PR 都不会发布。已有版本不会被覆盖。
+
+复验时核对 Release 标签与合并提交，下载并解压 ZIP，检查标题页、进入战役和重启后的进度。若发布失败，先查看 Actions 日志与 Releases 草稿，确认没有重复版本后再重跑。
+
 ## 项目导航
 
 用 UE 5.5.4 打开 [PushBox.uproject](Demo/PushBox/PushBox.uproject)，在 [Title 地图](Demo/PushBox/Content/PushBox/Maps/Title.umap) 中点击运行，即可进入游戏或关卡编辑器。工程名沿用 `PushBox`。
