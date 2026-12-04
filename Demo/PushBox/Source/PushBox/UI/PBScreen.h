@@ -19,7 +19,8 @@ public:
     bool Place(FName Name,FVector2D& Position,FVector2D& Size,bool Show=true);
     bool bAngledPanels=true;
     void Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool Lit,bool AllowAngle=true);
-    void Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObject* Resource=nullptr,float Angle=0,float U=0,float UW=1);
+    void Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObject* Resource=nullptr,float Angle=0,float U=0,float UW=1,float ShearX=0);
+    void Face(FVector2D Center,FVector2D A,FVector2D B,FLinearColor Tint);
     void Text(const FString& Value,FVector2D Position,float Size,FLinearColor Tint,FVector2D Alignment);
 private:
     template<class T> T* Acquire(TArray<T*>& Pool,int32& Count);

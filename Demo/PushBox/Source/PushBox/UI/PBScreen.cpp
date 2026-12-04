@@ -91,7 +91,7 @@ void UPBScreen::Panel(FVector2D Position,FVector2D Size,FLinearColor Edge,bool L
     W->Style(Edge,PanelFill,Lit);
 }
 
-void UPBScreen::Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObject* Resource,float Angle,float U,float UW)
+void UPBScreen::Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObject* Resource,float Angle,float U,float UW,float ShearX)
 {
     auto* W=Acquire(Images,UsedImages);
     auto* S=CastChecked<UCanvasPanelSlot>(W->Slot);
@@ -103,6 +103,19 @@ void UPBScreen::Image(FVector2D Position,FVector2D Size,FLinearColor Tint,UObjec
     W->SetBrush(Brush);
     W->SetColorAndOpacity(Tint);
     W->SetRenderTransformAngle(Angle);
+    W->SetRenderShear({ShearX,0});
+}
+
+// Draw a projected face with one pooled image. A and B are its half edges.
+void UPBScreen::Face(FVector2D Center,FVector2D A,FVector2D B,FLinearColor Tint)
+{
+    const double Cross=A.X*B.Y-A.Y*B.X;
+    const double Length=A.Size();
+    if (FMath::Abs(Cross)<.01) return;
+    const FVector2D Size(2*Length,2*FMath::Abs(Cross)/Length);
+    const double Shear=FMath::Atan(FVector2D::DotProduct(A,B)/Cross);
+    Image(Center-Size*.5,Size,Tint,nullptr,FMath::RadiansToDegrees(FMath::Atan2(A.Y,A.X)),
+        0,1,FMath::RadiansToDegrees(Shear));
 }
 
 void UPBScreen::Text(const FString& Value,FVector2D Position,float Size,FLinearColor Tint,FVector2D Alignment)

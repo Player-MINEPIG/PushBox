@@ -1,4 +1,5 @@
 #include "UI/PBHUD.h"
+#include "UI/PBScreen.h"
 #include "HAL/FileManager.h"
 #include "Boards/PBBoards.h"
 #include "Game/PBGameMode.h"
@@ -35,6 +36,27 @@ namespace
         B.Modules.Add(FPBPart{UPBThruster::StaticClass()->GetPathName()});
         return B;
     }
+    // Screen axes in cell units. Picking inverts the same basis used for drawing.
+    struct FBoardProjection
+    {
+        FVector2D Row{0,-1},Col{1,0};
+        double Rise=0;
+        FBoardProjection(bool Side,double Yaw,double Pitch)
+        {
+            if (!Side) return;
+            const double Y=FMath::DegreesToRadians(Yaw),P=FMath::DegreesToRadians(Pitch);
+            Row={FMath::Sin(Y),-FMath::Cos(Y)*FMath::Sin(P)};
+            Col={FMath::Cos(Y),FMath::Sin(Y)*FMath::Sin(P)};
+            Rise=1.38*FMath::Cos(P);
+        }
+        FIntPoint Pick(FVector2D D) const
+        {
+            const double Det=Row.X*Col.Y-Row.Y*Col.X;
+            return {FMath::RoundToInt32((D.X*Col.Y-D.Y*Col.X)/Det),
+                    FMath::RoundToInt32((Row.X*D.Y-Row.Y*D.X)/Det)};
+        }
+    };
+
     FVector2D Origin(float W,float H) { return {W*.5,(H+30)*.5}; }
 }
 
@@ -200,8 +222,12 @@ void APBHUD::BoardCommand(int32 Id)
 
 bool APBHUD::PaintInput(APlayerController& PC)
 {
-    if (NameDialog) return true;
-    if (Overlay!=EOverlay::Editor || Pending) { Painting=false; return false; }
+    if (NameDialog || Overlay!=EOverlay::Editor || Pending || !PendingDeletePath.IsEmpty())
+    {
+        Painting=false;
+        OrbitMouse.Reset();
+        return NameDialog!=nullptr;
+    }
     auto& S=*Boards();
     auto Press=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
     if (Press(EKeys::PageUp)) BoardCommand(LayerUp);
@@ -218,11 +244,30 @@ bool APBHUD::PaintInput(APlayerController& PC)
         if (Press(EKeys::S)) BoardCommand(Save);
     }
     float X,Y;
-    if (!PC.GetMousePosition(X,Y) || X/Scale<245 || X/Scale>Width-245 || Y/Scale<128 || Y/Scale>Height-66)
-    { Painting=false; return false; }
-    const auto D=(FVector2D(X,Y)/Scale-Origin(Width,Height))/S.Zoom;
-    const double Row=-D.Y/(S.SideView ? .52 : 1.);
-    const FIntPoint P=S.Center+FIntPoint(FMath::RoundToInt(Row),FMath::RoundToInt(D.X-(S.SideView ? .38*Row : 0.)));
+    if (!PC.GetMousePosition(X,Y)) { OrbitMouse.Reset(); Painting=false; return false; }
+    const FVector2D Mouse=FVector2D(X,Y)/Scale;
+    const bool Inside=Mouse.X>=245 && Mouse.X<=Width-245 && Mouse.Y>=128 && Mouse.Y<=Height-66;
+    if (S.SideView && PC.IsInputKeyDown(EKeys::MiddleMouseButton))
+    {
+        if (Press(EKeys::MiddleMouseButton))
+        {
+            OrbitMouse.Reset();
+            if (Inside) OrbitMouse=Mouse;
+        }
+        if (OrbitMouse.IsSet())
+        {
+            Painting=false;
+            const auto Delta=Mouse-OrbitMouse.GetValue();
+            OrbitMouse=Mouse;
+            BoardYaw=FMath::UnwindDegrees(BoardYaw+Delta.X*.4);
+            BoardPitch=FMath::Clamp(BoardPitch+Delta.Y*.25,20.,75.);
+            return true;
+        }
+    }
+    else OrbitMouse.Reset();
+    if (!Inside) { Painting=false; return false; }
+    const FBoardProjection Projection(S.SideView,BoardYaw,BoardPitch);
+    const FIntPoint P=S.Center+Projection.Pick((Mouse-Origin(Width,Height))/S.Zoom);
     const bool Right=PC.IsInputKeyDown(EKeys::RightMouseButton);
     if (!Right && !PC.IsInputKeyDown(EKeys::LeftMouseButton)) { Painting=false; return false; }
     return PaintCell(P,Right,Press(EKeys::LeftMouseButton) || Press(EKeys::RightMouseButton));
@@ -364,12 +409,12 @@ void APBHUD::BoardScreen()
         Btn(Mid+78,80,132,S.SideView ? TEXT("切回俯视") : TEXT("斜侧视图"),View);
         float MX=0,MY=0;
         const bool Hover=GetOwningPlayerController()->GetMousePosition(MX,MY);
-        const double Depth=S.SideView ? .52 : 1.,Skew=S.SideView ? .38 : 0.;
-        const double Row=(O.Y-MY/Scale)/(Z*Depth);
-        const int32 HI=FMath::RoundToInt(Row),HJ=FMath::RoundToInt((MX/Scale-O.X)/Z-Skew*Row);
+        const FBoardProjection Projection(S.SideView,BoardYaw,BoardPitch);
+        const auto HitCell=Projection.Pick((FVector2D(MX,MY)/Scale-O)/Z);
+        const FVector2D A=Projection.Col*(Z*.47),D=Projection.Row*(Z*.47);
         auto DrawCell=[&](int32 I,int32 J,int32 L,const FPBCell* C)
         {
-            const FVector2D P=O+FVector2D(J+I*Skew,-I*Depth-(L-S.Layer)*1.18)*Z;
+            const FVector2D P=O+(Projection.Row*I+Projection.Col*J-FVector2D(0,(L-S.Layer)*Projection.Rise))*Z;
             if (P.X<245+Z*.7 || P.X>Width-245-Z*.7 || P.Y<128+Z*.5 || P.Y>Height-66-Z*.5) return;
             auto* Surface=C ? S.Surfaces.FindRef(C->Surface).Get() : nullptr;
             FLinearColor Tint=Surface ? Surface->Color : FLinearColor(.016,.032,.048);
@@ -377,7 +422,6 @@ void APBHUD::BoardScreen()
             if (C && C->Exit) Tint=Gold;
             const bool Active=L==S.Layer;
             if (!Active) { Tint*=.48f; Tint.A=1.; }
-            const FVector2D A(Z*.47,0),D(Skew*Z*.47,-Depth*Z*.47);
             if (S.SideView)
             {
                 auto Outline=[&](FLinearColor Color,float Weight)
@@ -387,23 +431,15 @@ void APBHUD::BoardScreen()
                 };
                 if (C)
                 {
-                    const double Drop=Z*(L>0 ? .88 : .2);
-                    for (double H=1;H<Drop;H+=1)
-                    {
-                        const FVector2D Down(0,H);
-                        Line(P-D-A+Down,P-D+A+Down,Tint*.42f,1.6);
-                        Line(P-D+A+Down,P+D+A+Down,Tint*.65f,1.6);
-                    }
-                    for (double H=-D.Y;H>=D.Y;H-=1)
-                    {
-                        const auto Q=P+D*(H/D.Y);
-                        Line(Q-A,Q+A,Tint,1.5);
-                    }
+                    const FVector2D Down(0,Z*Projection.Rise*(L>0 ? .375 : .085));
+                    ActivePage->Face(P+(D.Y>0 ? D : -D)+Down,A,Down,Tint*.42f);
+                    ActivePage->Face(P+(A.Y>0 ? A : -A)+Down,D,Down,Tint*.65f);
+                    ActivePage->Face(P,A,D,Tint);
                 }
-                Outline(Active && C ? Aqua : FLinearColor(.045,.12,.16),Active && C ? 1.6f : .7f);
+                Outline(Active && C ? Aqua : FLinearColor(.045,.12,.16),Active && C ? 1.6f : 1.15f);
             }
             else Rect(P.X-A.X,P.Y+D.Y,A.X*2,-D.Y*2,Tint);
-            if (Active && Hover && I==HI && J==HJ)
+            if (Active && Hover && FIntPoint(I,J)==HitCell)
             {
                 Line(P-A-D,P+A-D,Aqua,2); Line(P+A-D,P+A+D,Aqua,2);
                 Line(P+A+D,P-A+D,Aqua,2); Line(P-A+D,P-A-D,Aqua,2);
@@ -417,8 +453,10 @@ void APBHUD::BoardScreen()
             if (!Active) Name+=FString::Printf(TEXT(" %d"),L);
             Label(Name,P.X,P.Y,FMath::Min(.95f,Z/(S.SideView ? 52.f : 42.f)),Ink,true);
         };
-        const int32 Rows=FMath::CeilToInt(Height/(Z*Depth)*.5);
-        const int32 Cols=FMath::CeilToInt(Mid/Z+Rows*Skew);
+        const double HalfWidth=(Mid-245)/Z,HalfHeight=Height*.5/Z;
+        const double Det=Projection.Row.X*Projection.Col.Y-Projection.Row.Y*Projection.Col.X;
+        const int32 Rows=FMath::CeilToInt((HalfWidth*FMath::Abs(Projection.Col.Y)+HalfHeight*FMath::Abs(Projection.Col.X))/Det);
+        const int32 Cols=FMath::CeilToInt((HalfWidth*FMath::Abs(Projection.Row.Y)+HalfHeight*FMath::Abs(Projection.Row.X))/Det);
         for (int32 I=Rows;I>=-Rows;--I)
             for (int32 J=-Cols;J<=Cols;++J)
                 DrawCell(I,J,S.Layer,S.SideView ? nullptr : B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
@@ -426,17 +464,17 @@ void APBHUD::BoardScreen()
         {
             TArray<FIntVector> Cells;
             B.Tiles.GetKeys(Cells);
-            Cells.Sort([&](FIntVector A,FIntVector B)
+            Cells.Sort([&](FIntVector Left,FIntVector Right)
             {
-                if ((A.Z==S.Layer)!=(B.Z==S.Layer)) return B.Z==S.Layer;
-                if (A.X!=B.X) return A.X>B.X;
-                if (A.Z!=B.Z) return A.Z<B.Z;
-                return A.Y<B.Y;
+                if ((Left.Z==S.Layer)!=(Right.Z==S.Layer)) return Right.Z==S.Layer;
+                if (Left.Z!=Right.Z) return Left.Z<Right.Z;
+                return (Left.X-Right.X)*Projection.Row.Y+(Left.Y-Right.Y)*Projection.Col.Y<0;
             });
             for (const auto& Cell:Cells)
                 DrawCell(Cell.X-S.Center.X,Cell.Y-S.Center.Y,Cell.Z,B.Tiles.Find(Cell));
         }
-        Label(TEXT("PgUp / PgDn 换层    V 切视角    仅编辑当前层    右键擦除    滚轮缩放    方向键平移"),Mid,Height-43,.87,Grey,true);
+        Label(S.SideView ? TEXT("中键拖动旋转    V 俯视    PgUp / PgDn 换层    仅编辑当前层    右键擦除    滚轮缩放    方向键平移")
+            : TEXT("PgUp / PgDn 换层    V 切视角    仅编辑当前层    右键擦除    滚轮缩放    方向键平移"),Mid,Height-43,.87,Grey,true);
     }
     Label(S.Notice,Mid,Height-17,.93,Gold,true);
     if (Pending || NameDialog || !PendingDeletePath.IsEmpty())
@@ -463,3 +501,22 @@ void APBHUD::BoardScreen()
         }
     }
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPBBoardProjectionTest,"PushBox.Game.BoardProjection",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+bool FPBBoardProjectionTest::RunTest(const FString&)
+{
+    for (double Yaw : {0.,24.,90.,135.,180.,-90.,-135.})
+        for (double Pitch : {20.,32.,75.})
+        {
+            const FBoardProjection View(true,Yaw,Pitch);
+            const auto Point=View.Row*3.49-View.Col*2.49;
+            TestTrue(TEXT("Rotated cell near corner"),View.Pick(Point)==FIntPoint(3,-2));
+            TestTrue(TEXT("Across row edge"),View.Pick(Point+View.Row*.02)==FIntPoint(4,-2));
+        }
+    TestTrue(TEXT("Top view ignores orbit"),FBoardProjection(false,135.,20.).Pick({2,-3})==FIntPoint(3,2));
+    return true;
+}
+#endif
