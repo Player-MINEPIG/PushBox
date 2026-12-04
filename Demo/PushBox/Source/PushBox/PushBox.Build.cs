@@ -11,6 +11,7 @@ public class PushBox : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "Slate", "Json", "AssetRegistry" });
 		// Keep raw board JSON outside Content so the editor never imports it as a DataTable.
 		RuntimeDependencies.Add("$(ProjectDir)/Design/Boards/*.json", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Design/Guides.json", StagedFileType.UFS);
 		if (Target.Type == TargetType.Game && Target.Configuration == UnrealTargetConfiguration.Development)
 		{
 			RuntimeDependencies.Add("$(ProjectDir)/Design/Course.json", StagedFileType.NonUFS);
