@@ -8,9 +8,11 @@ public class PushBox : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PrivateIncludePaths.Add(ModuleDirectory);
+		if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("UnrealEd");
 		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "Slate", "Json", "AssetRegistry" });
 		// Keep raw board JSON outside Content so the editor never imports it as a DataTable.
 		RuntimeDependencies.Add("$(ProjectDir)/Design/Boards/*.json", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Design/OfficialCampaign.json", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Design/Guides.json", StagedFileType.UFS);
 		if (Target.Type == TargetType.Game && Target.Configuration == UnrealTargetConfiguration.Development)
 		{

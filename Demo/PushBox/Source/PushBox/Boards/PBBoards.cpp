@@ -71,6 +71,7 @@ FString UPBBoards::Validate(const FPBBoard& B) const
                 if (B.Tiles.Contains({E.Key.X,E.Key.Y,Z})) return TEXT("终点正上方必须留空");
         if (E.Key.X < -512 || E.Key.X>512 || E.Key.Y < -512 || E.Key.Y>512) return TEXT("坐标超出范围");
         if (!Surfaces.Contains(E.Value.Surface)) return TEXT("找不到地块资源");
+        if (!E.Value.Pickup.IsEmpty() && !Types.Contains(E.Value.Pickup)) return TEXT("找不到地块上的组件资源");
         Starts+=E.Value.Start;
         Ends+=E.Value.Exit;
         if (E.Value.Start && E.Value.Exit) return TEXT("起点与终点不能重合");
@@ -89,6 +90,9 @@ FString UPBBoards::Validate(const FPBBoard& B) const
 bool UPBBoards::Install(APBRoom& Room,const FPBBoard& B,bool Local)
 {
     if (!Validate(B).IsEmpty()) return false;
+    ActiveGuide=B.Solution;
+    if (ActiveGuide.ItemTypes.IsEmpty())
+        for (const auto& Part:B.Modules) ActiveGuide.ItemTypes.Add(Part.Type);
     Room.bHasBoardInventory=true;
     Room.BoardInventory.Reset();
     for (const auto& M:B.Modules)
@@ -120,6 +124,7 @@ bool UPBBoards::Install(APBRoom& Room,const FPBBoard& B,bool Local)
         Tile->Surface=Surfaces[E.Value.Surface];
         Tile->bTurnSocket=E.Value.Socket;
         Tile->bRollContact=E.Value.Roll;
+        Tile->Pickup=Types.FindRef(E.Value.Pickup);
         Tile->FinishSpawning(T);
         if (E.Value.Start) Room.StartTile=Tile;
         if (E.Value.Exit) Room.ExitTile=Tile;
@@ -138,17 +143,26 @@ void UPBBoards::Travel(UObject* Context,UPBCampaign* Campaign,int32 Index,bool H
         OpenGame(Context,FString::Printf(TEXT("PBIndex=%d?PBHard=%d"),Index,int32(Hard)));
 }
 
+bool UPBBoards::ReadTemplateOrFile(const FPBBoardFile& Entry,FPBBoard& Board) const
+{
+    if (!Entry.Official) return Board.Read(Entry.Path);
+    return RuntimeCampaign && RuntimeCampaign->Floors.IsValidIndex(Entry.Index) &&
+        ReadFloor(RuntimeCampaign->Floors[Entry.Index],Entry.Hard,Board);
+}
+
 void UPBBoards::Refresh(UPBCampaign* Campaign,bool OfficialList)
 {
     BrowseOfficial=OfficialList;
     Files.Reset();
     if (OfficialList)
     {
-        for (const auto& F:Campaign->Floors)
+        for (int32 Index=0;Index<Campaign->Floors.Num();++Index)
             for (bool Hard:{false,true})
             {
-                FString Path=Official(F.FloorId,Hard);
-                if (FPaths::FileExists(Path)) Files.Add(FPBBoardFile{Path,(Hard ? TEXT("困难   ") : TEXT("普通   "))+F.Caption,true});
+                const auto& F=Campaign->Floors[Index];
+                if (!F.Available[Hard]) continue;
+                const FString Label=FString::Printf(TEXT("%s   %02d  %s"),Hard ? TEXT("困难") : TEXT("普通"),Index+1,*F.Name[Hard]);
+                Files.Add(FPBBoardFile{FString(),Label,true,false,Index,Hard});
             }
     }
     else
@@ -160,7 +174,8 @@ void UPBBoards::Refresh(UPBCampaign* Campaign,bool OfficialList)
         {
             FPBBoard B;
             const FString Path=Folder()/Name;
-            Files.Add(FPBBoardFile{Path,B.Read(Path) ? B.Title : TEXT("格式错误  ")+Name,false});
+            const bool Read=B.Read(Path);
+            Files.Add(FPBBoardFile{Path,Read ? B.Title : TEXT("格式错误  ")+Name,false,Read && B.Published()});
         }
     }
     Page=FMath::Clamp(Page,0,FMath::Max(0,(Files.Num()-1)/8));
@@ -187,6 +202,19 @@ void UPBBoards::Edit(FPBBoard Board,FString Path)
     }
     Center=(Min+Max)/2;
     Zoom=FMath::Clamp(440/FMath::Max(1,(Max-Min).GetMax()+3),12,54);
+}
+
+bool UPBBoards::SaveDraft()
+{
+    if (Draft.Title.TrimStartAndEnd().IsEmpty()) { Notice=TEXT("请填写关卡名称"); return false; }
+    const FString Path=File.IsEmpty() ? Folder()/(FGuid::NewGuid().ToString()+TEXT(".json")) : File;
+    if (!Draft.Write(Path)) { Notice=TEXT("保存失败，请检查本机目录或文件大小"); return false; }
+    File=Path;
+    Dirty=false;
+    const FString Issue=Validate(Draft);
+    Notice=!Issue.IsEmpty() ? TEXT("草稿已保存，试玩前")+Issue :
+        Draft.Published() ? TEXT("已保存到本机，通关验证仍有效") : TEXT("已保存本机草稿");
+    return true;
 }
 
 void UPBBoards::Snapshot()

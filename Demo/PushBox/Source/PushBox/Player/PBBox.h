@@ -9,6 +9,7 @@
 
 class UCameraComponent;
 enum class EPBPhase { RideIn, Free, Roll, Return, Cross, Pivot, Vault, DropIn, RideOut, Complete };
+enum class EPBPublishPhase { None, Recording, Verifying, Passed, Failed };
 enum class EPBScreenSide : uint8 { Up, Left, Down, Right };
 
 UCLASS()
@@ -56,12 +57,25 @@ public:
     const APBRoom* Floor() const { return Room; }
     const UPBInventory* Inventory() const { return Stock; }
     const FString& Feedback() const { return LastFeedback; }
+    EPBPublishPhase PublishPhase() const { return Publication; }
     int32 Destination(bool Next) const;
     bool Depart(int32 Index,bool Hard,bool KeepEquipment);
 private:
     static int32 LocalFaceHit(FVector O,FVector D,double* HitDistance=nullptr);
+    static constexpr double FixedStep=1./120.;
+    void SimulateFrame();
     void Step(double Dt);
+    void ResetAttempt();
+    void Accepted(EPBOperation Op,int32 Item,int32 Value=0,bool WasSettled=false);
+    void DescribeAction(int32 Item,bool WasSettled);
+    void VerifyFrames();
+    void EndVerification(bool Passed,bool Cancelled=false);
+    EPBPublishPhase Publication=EPBPublishPhase::None;
+    FPBSolution Run;
+    int32 RunFrame=0, Cursor=0, LastAction=0;
+    bool bRecheck=false, bNewStage=true;
     void FreeStep(double Dt);
+    void TakePickup(APBTile* Tile);
     void EnterTile(APBTile* Tile, FIntPoint From, FIntPoint To, bool FromRoll);
     void StartTraversal(EPBPhase Mode,FVector Target,double Duration);
     void BeginArrival();

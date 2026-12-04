@@ -32,6 +32,10 @@ public:
                 Box->Floor()->FloorId!=TEXT("30_Vertical")) continue;
             if (Stage==0)
             {
+                // This test jumps directly to the final hard board on a fresh profile.
+                auto* Progress=World->GetGameInstance()->GetSubsystem<UPBInventory>();
+                if (!Progress->AllOpen()) Progress->ToggleAll();
+                Progress->Arrive(*Box->Floor());
                 FScreenshotRequest::RequestScreenshot(TEXT("VerticalLaunch"),true,false);
                 ++Stage;
                 return false;

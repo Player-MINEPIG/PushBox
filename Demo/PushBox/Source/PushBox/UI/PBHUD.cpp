@@ -164,7 +164,7 @@ void APBHUD::Dock(const APBBox& Box,int32 Side)
 bool APBHUD::IsIntro(const APBBox& Box)
 {
     const auto& Room=*Box.Floor();
-    return !Room.bIndependent && !Room.bHard && Room.FloorId==TEXT("01_Ignition");
+    return !Room.bIndependent && !Room.bCustomBoard && !Room.bHard && Room.FloorId==TEXT("01_Ignition");
 }
 
 int32 APBHUD::WestFace(const APBBox& Box)
@@ -272,7 +272,7 @@ void APBHUD::Flight(const APBBox& Box)
     if (Room.bLayered)
     {
         Label(FString::Printf(TEXT("高度  %.1f 层"),(Box.GetActorLocation().Z-45.)/100.),149,232,1.,Cyan,true);
-        Label(TEXT("空格启动底喷  ·  数字键启动组件"),149,254,.78,Muted,true);
+        Label(TEXT("按空格启动底面推进器"),149,254,.78,Muted,true);
     }
     FString Circuit = Room.CircuitStatus();
     if (Room.bSealGyro && Box.Inventory()->Items().ContainsByPredicate(
@@ -303,6 +303,15 @@ void APBHUD::Flight(const APBBox& Box)
     Control(TEXT("Slot_Left"),EAction::Turn,-1);
     if (Overlay==EOverlay::None && Teaching(Box) && Box.Phase()==EPBPhase::Free)
         IntroFlight(Box);
+    if (Box.PublishPhase()==EPBPublishPhase::Recording)
+        Label(TEXT("发布录制中    ·    重开或坠落会重新录制"),Width*.5,92,.95,Cyan,true);
+    if (Box.PublishPhase()==EPBPublishPhase::Verifying)
+    {
+        Buttons.Reset();
+        Rect(0,0,Width,Height,Glass);
+        Label(TEXT("正在回放验证    ·    Esc 取消"),Width*.5,Height*.5,1.3,Cyan,true);
+        return;
+    }
     if (Box.Phase()==EPBPhase::RideOut) { Buttons.Reset(); return; }
     if (Box.Phase()!=EPBPhase::Complete && !Box.Feedback().IsEmpty())
         Label(Box.Feedback(),Width*.5,Height-134,1.,FLinearColor(1,.77,.43),true);
@@ -312,7 +321,10 @@ void APBHUD::Flight(const APBBox& Box)
         Rect(0,0,Width,Height,Glass);
         if (Room.bIndependent)
         {
-            Label(TEXT("独立关卡已通关"),Width*.5,Height*.42,2,Cyan,true);
+            const auto Phase=Box.PublishPhase();
+            Label(Phase==EPBPublishPhase::Passed ? TEXT("通关验证通过") :
+                Phase==EPBPublishPhase::Failed ? TEXT("未完成发布") : TEXT("独立关卡已通关"),Width*.5,Height*.40,2,Cyan,true);
+            if (Phase!=EPBPublishPhase::None) Label(Box.Feedback(),Width*.5,Height*.47,1.,Muted,true);
             Button(Width*.5-100,Height*.52,200,44,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
             return;
         }
@@ -323,7 +335,8 @@ void APBHUD::Flight(const APBBox& Box)
         Label(Box.Feedback(),X,Y-31,.85,Muted,true);
         Button(X-230,Y+2,222,52,TEXT("返回标题"),EAction::Title);
         Button(X+8,Y+2,222,52,TEXT("打开关卡选择"),EAction::Floors);
-        Button(X-230,Y+70,222,52,Room.bHard ? TEXT("前往最后的普通关") : TEXT("前往困难关"),EAction::Depart,0);
+        if (Box.Inventory()->CanPlay(*Room.Campaign,Box.Destination(false),!Room.bHard))
+            Button(X-230,Y+70,222,52,Room.bHard ? TEXT("前往最后的普通关") : TEXT("前往困难关"),EAction::Depart,0);
         if (Room.HasNextFloor())
             Button(X+8,Y+70,222,52,TEXT("前往下一关"),EAction::Depart,1,true);
         else
@@ -361,7 +374,7 @@ void APBHUD::OpenDirectory(const APBBox& Box,bool Opposite)
 {
     const auto* Room=Box.Floor();
     DirectoryCampaign=Room ? Room->Campaign.Get() :
-        GetWorld()->GetAuthGameMode<APBGameMode>()->ActiveCampaign.LoadSynchronous();
+        CatalogCampaign();
     if (!DirectoryCampaign || DirectoryCampaign->Floors.IsEmpty()) return;
     const auto* Progress=GetGameInstance()->GetSubsystem<UPBInventory>();
     bBrowseHard=(Room && Room->bHard)!=Opposite;
@@ -369,10 +382,7 @@ void APBHUD::OpenDirectory(const APBBox& Box,bool Opposite)
     const FName Last=Room ? Room->FloorId : Progress->RememberedFloor(false);
     int32 Index=Floors.IndexOfByPredicate([Last](const FPBChapter& F){ return F.FloorId==Last; });
     if (!Room && !Progress->CanPlay(*DirectoryCampaign,Index,false))
-    {
-        Index=0;
-        while (Progress->CanPlay(*DirectoryCampaign,Index+1,false)) ++Index;
-    }
+        Index=Progress->LastPlayableNormal(*DirectoryCampaign);
     FloorSection=FMath::Max(0,Index)/FloorsPerPage;
     DirectoryReturn=Overlay;
     Overlay=EOverlay::Floors;
@@ -390,10 +400,15 @@ void APBHUD::FloorDirectory()
     Control(TEXT("Slot_Library"),EAction::Library);
     Button(Width-530,22,154,40,Progress->AllOpen() ? TEXT("恢复逐关解锁") : TEXT("全解锁"),EAction::UnlockAll,0,Progress->AllOpen());
     Button(Width-362,22,186,40,bBrowseHard ? TEXT("切换到普通模式") : TEXT("切换到困难模式"),EAction::Difficulty,0,true);
-    int32 Wins=0;
-    for (const auto& Floor:Floors) if (Progress->Cleared(Floor.FloorId,bBrowseHard)) ++Wins;
+    int32 Wins=0,Total=0;
+    for (const auto& Floor:Floors)
+        if (Floor.Available[bBrowseHard])
+        {
+            ++Total;
+            if (Progress->Cleared(Floor.FloorId,bBrowseHard)) ++Wins;
+        }
     Label(bBrowseHard ? TEXT("困难模式") : TEXT("普通模式"),X+408,Y+23,1.7,Cyan,true);
-    Label(FString::Printf(TEXT("%s    ·    已通关 %d / %d"),*Floors[First].Section,Wins,Floors.Num()),X+408,Y+68,1.,FLinearColor::White,true);
+    Label(FString::Printf(TEXT("%s    ·    已通关 %d / %d"),*Floors[First].Section,Wins,Total),X+408,Y+68,1.,FLinearColor::White,true);
     for (int32 I=First;I<FMath::Min(First+FloorsPerPage,Floors.Num());++I)
     {
         const auto& Floor=Floors[I];
@@ -404,10 +419,10 @@ void APBHUD::FloorDirectory()
         const FLinearColor Tint=Play ? Cyan : Muted;
         Panel(Left,Top,816,52,Play ? Cyan : Edge,Play);
         Label(FString::Printf(TEXT("%02d"),I+1),Left+46,Top+26,1.26,Tint,true);
-        Label(Floor.Caption,Left+108,Top+26,1.1,Play ? FLinearColor::White : Muted,false,true);
-        Label(Floor.Lesson,Left+480,Top+26,.94,Play ? Cyan : Muted,true);
-        const FString Status=Play ? (Won ? TEXT("已通关") : TEXT("进入")) :
-            FString::Printf(TEXT("需通过普通 %02d"),bBrowseHard ? I+1 : I);
+        Label(Floor.Name[bBrowseHard].Left(14),Left+108,Top+26,1.1,Play ? FLinearColor::White : Muted,false,true);
+        Label(Floor.Override[bBrowseHard] ? FString() : Floor.Lesson,Left+480,Top+26,.94,Play ? Cyan : Muted,true);
+        const FString Status=!Floor.Available[bBrowseHard] ? TEXT("尚未制作") : Play ? (Won ? TEXT("已通关") : TEXT("进入")) :
+            FString::Printf(TEXT("需通过普通 %02d"),UPBInventory::RequiredNormal(*DirectoryCampaign,I,bBrowseHard)+1);
         Label(Status,Left+710,Top+26,.86,Tint,true);
         if (Play) Hit(Left,Top,816,52,EAction::Travel,I,true);
     }
@@ -527,7 +542,7 @@ void APBHUD::Layout(APBBox* Box)
 void APBHUD::Scroll(int32 Direction)
 {
     if (Overlay==EOverlay::Guide) ChangeGuidePage(Direction);
-    if (Overlay==EOverlay::Editor) Boards()->Zoom=FMath::Clamp(Boards()->Zoom-Direction*4,12,72);
+    if (Overlay==EOverlay::Editor && !bOfficial && EditStep<0 && !Pending && !NameDialog) Boards()->Zoom=FMath::Clamp(Boards()->Zoom-Direction*4,12,72);
     if (IsRefitting() && !Station.bMap) CycleRefit(Direction);
     if (Overlay==EOverlay::Archive && !bClosing) Page(Direction);
 }
@@ -549,6 +564,15 @@ void APBHUD::Back()
     if (Overlay==EOverlay::Library || Overlay==EOverlay::Editor)
     {
         if (NameDialog) return;
+        if (bOfficial)
+        {
+            if (OfficialEdit==EOfficialEdit::None) bOfficial=false;
+            OfficialEdit=EOfficialEdit::None;
+            DragRow=DropRow=INDEX_NONE;
+            Buttons.Reset();
+            return;
+        }
+        if (EditStep>=0) { EditStep=INDEX_NONE; Buttons.Reset(); return; }
         if (Pending || !PendingDeletePath.IsEmpty())
         {
             Pending=0;
@@ -593,6 +617,7 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
         case EAction::Map: Station.bMap=!Station.bMap; Buttons.Reset(); return true;
         case EAction::Back: Back(); break;
         case EAction::Board: BoardCommand(B.Value); break;
+        case EAction::Official: OfficialCommand(B.Value); break;
         case EAction::Editor: BoardCommand(1); break;
         case EAction::Library:
             LibraryReturn=Overlay;

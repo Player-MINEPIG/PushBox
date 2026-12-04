@@ -45,6 +45,9 @@ void APBHUD::OpenTileArchive(const APBTile* Tile)
         for (const auto& Grant:Floor.ExitGrants)
             if (Grant.Module) Modules.AddUnique(Grant.Module);
     }
+    for (const auto& Item:Box->Inventory()->Items()) Modules.AddUnique(Item.Type);
+    for (const auto& Pair:Box->Floor()->MapTiles())
+        if (Pair.Value->Pickup) Modules.AddUnique(Pair.Value->Pickup);
     for (auto Surface:Campaign.SurfaceLibrary)
         if (Surface) Surfaces.AddUnique(FPBTileEntry{Surface});
     // Both overlays can be browsed from floor one, even before encountering one.

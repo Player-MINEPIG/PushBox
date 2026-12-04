@@ -16,7 +16,8 @@ namespace
     {
         OpenEditor=1,LocalFiles,Templates,NewBoard,Save,Play,Undo,Redo,EditTitle,Hint,Seal,
         Prev,Next,PrevBrush,NextBrush,PrevPart,NextPart,Erase,Socket,Roll,Confirm,Cancel,LayerUp,LayerDown,View,
-        BrushBase=1000,PlusBase=10000,MinusBase=20000,EditBase=30000,PlayBase=40000
+        Publish,Verify,EditGuide,PreviousStep,NextStep,ChangeStep,CloseSteps,
+        PickupBase=50000,BrushBase=1000,PlusBase=10000,MinusBase=20000,EditBase=30000,PlayBase=40000
     };
     constexpr int32 BrushesPerPage=9;
     constexpr int32 Rubber=-2,SocketTool=-3,RollTool=-4;
@@ -63,7 +64,7 @@ namespace
 UPBBoards* APBHUD::Boards() const { return GetGameInstance()->GetSubsystem<UPBBoards>(); }
 UPBCampaign* APBHUD::CatalogCampaign() const
 {
-    return GetWorld()->GetAuthGameMode<APBGameMode>()->ActiveCampaign.LoadSynchronous();
+    return Boards()->CampaignFor(GetWorld()->GetAuthGameMode<APBGameMode>()->ActiveCampaign.LoadSynchronous());
 }
 
 void APBHUD::LeaveBoard()
@@ -82,7 +83,14 @@ void APBHUD::RenameBoard(bool EditHint)
     NameDialog=Dialog;
     bEditingHint=EditHint;
     const auto& Draft=Boards()->Draft;
-    Field->SetText(FText::FromString(EditHint ? Draft.Hint : Draft.Title));
+    const FString* Step=DraftStep(EditStep);
+    if (bOfficial)
+    {
+        Field->SetHintText(FText::FromString(TEXT("输入目标关号，按回车确认")));
+        Field->SetSelectAllTextWhenFocused(true);
+        Field->SetText(FText::AsNumber(TargetRow+1,&FNumberFormattingOptions::DefaultNoGrouping()));
+    }
+    else Field->SetText(FText::FromString(Step ? *Step : EditHint ? Draft.Hint : Draft.Title));
     Field->OnTextCommitted.AddDynamic(this,&APBHUD::CommitBoardText);
     Dialog->AddToViewport(50);
     Dialog->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -95,18 +103,76 @@ void APBHUD::CommitBoardText(const FText& Text,ETextCommit::Type Method)
     if (Method==ETextCommit::OnEnter)
     {
         auto* S=Boards();
-        S->Snapshot();
-        (bEditingHint ? S->Draft.Hint : S->Draft.Title)=Text.ToString().TrimStartAndEnd().Left(bEditingHint ? 512 : 32);
+        const FString Value=Text.ToString().TrimStartAndEnd();
+        if (bOfficial) OfficialNumber(Value);
+        else if (FString* Step=DraftStep(EditStep))
+        {
+            if (Value.IsEmpty() || Value.Len()>48) S->Notice=TEXT("每步请输入 1 至 48 个字符，原文已保留");
+            else
+            {
+                S->Snapshot();
+                *Step=Value;
+            }
+        }
+        else
+        {
+            S->Snapshot();
+            (bEditingHint ? S->Draft.Hint : S->Draft.Title)=Value.Left(bEditingHint ? 512 : 32);
+        }
     }
+    if (bOfficial && Method!=ETextCommit::OnEnter) OfficialEdit=EOfficialEdit::None;
     auto* Dialog=NameDialog.Get();
     NameDialog=nullptr;
     Dialog->RemoveFromParent();
     FSlateApplication::Get().SetAllUserFocusToGameViewport();
 }
 
+FString* APBHUD::DraftStep(int32 Index,FString* Stop)
+{
+    if (Index<0) return nullptr;
+    for (auto& Stage:Boards()->Draft.Solution.Stages)
+    {
+        if (Stage.Steps.IsValidIndex(Index))
+        {
+            if (Stop) *Stop=Stage.Stop;
+            return &Stage.Steps[Index];
+        }
+        Index-=Stage.Steps.Num();
+    }
+    return nullptr;
+}
+
+void APBHUD::StepEditor()
+{
+    FString Stop;
+    const FString* Step=DraftStep(EditStep,&Stop);
+    if (!Step) { EditStep=INDEX_NONE; return; }
+    const float X=Width*.5f,Y=Height*.5f;
+    Panel(X-370,Y-155,740,310,Aqua);
+    Label(FString::Printf(TEXT("攻略第 %d 步    ·    %s"),EditStep+1,*Stop),X,Y-113,1.2,Aqua,true);
+    Label(Step->Left(24),X,Y-63,1.05,FLinearColor::White,true);
+    Label(Step->Mid(24),X,Y-29,1.05,FLinearColor::White,true);
+    Label(TEXT("可修改文字，装配图和验证记录保持不变。完成后请保存关卡。"),X,Y+18,.9,Grey,true);
+    Label(Boards()->Notice,X,Y+49,.85,Gold,true);
+    if (EditStep>0) Button(X-310,Y+83,132,40,TEXT("上一步"),EAction::Board,PreviousStep);
+    Button(X-152,Y+83,132,40,TEXT("修改文字"),EAction::Board,ChangeStep, true);
+    if (DraftStep(EditStep+1)) Button(X+5,Y+83,132,40,TEXT("下一步"),EAction::Board,NextStep);
+    Button(X+163,Y+83,147,40,TEXT("完成"),EAction::Board,CloseSteps);
+}
+
 void APBHUD::BoardCommand(int32 Id)
 {
     auto& S=*Boards();
+    if (EditStep>=0)
+    {
+        if (Id==PreviousStep && EditStep>0) --EditStep;
+        if (Id==NextStep && DraftStep(EditStep+1)) ++EditStep;
+        if (Id==ChangeStep) RenameBoard(false);
+        if (Id==CloseSteps) EditStep=INDEX_NONE;
+        S.Notice.Reset();
+        Buttons.Reset();
+        return;
+    }
     if (Id==LayerUp || Id==LayerDown || Id==View)
     {
         Painting=false;
@@ -153,6 +219,13 @@ void APBHUD::BoardCommand(int32 Id)
         return;
     }
     auto& B=S.Draft;
+    if (Id==EditGuide && B.Published()) { EditStep=0; Buttons.Reset(); return; }
+    if (Id==Publish && !Confirmed)
+    {
+        Pending=Publish;
+        Buttons.Reset();
+        return;
+    }
     if (Id==OpenEditor || Id==NewBoard)
     {
         if (!S.HasDraft || Id==NewBoard) S.Edit(Starter(),{});
@@ -170,28 +243,20 @@ void APBHUD::BoardCommand(int32 Id)
     else if (Id==PrevPart || Id==NextPart) PartPage+=Id==NextPart ? 1 : -1;
     else if (Id==EditTitle || Id==Hint) RenameBoard(Id==Hint);
     else if (Id==Undo || Id==Redo) S.Undo(Id==Redo);
-    else if (Id==Seal) { S.Snapshot(); B.Seal=false; }
+    else if (Id==Seal) { S.Snapshot(); B.Seal=false; B.Solution={}; }
     else if (Id==Erase || Id==Socket || Id==Roll) Brush=Id==Erase ? Rubber : Id==Socket ? SocketTool : RollTool;
-    else if (Id==Save)
-    {
-        if (B.Title.TrimStartAndEnd().IsEmpty()) { S.Notice=TEXT("请填写关卡名称"); return; }
-        const FString Path=S.File.IsEmpty() ? S.Folder()/(FGuid::NewGuid().ToString()+TEXT(".json")) : S.File;
-        if (!B.Write(Path)) { S.Notice=TEXT("保存失败，请检查本机目录"); return; }
-        S.File=Path;
-        S.Dirty=false;
-        const FString Issue=S.Validate(B);
-        S.Notice=Issue.IsEmpty() ? TEXT("已保存到本机独立关卡") : TEXT("草稿已保存，试玩前")+Issue;
-    }
-    else if (Id>=EditBase || Id==Play)
+    else if (Id==Save) S.SaveDraft();
+    else if (Id>=PickupBase) Brush=Id;
+    else if (Id>=EditBase || Id==Play || Id==Publish || Id==Verify)
     {
         FPBBoard Data;
-        if (Id==Play) Data=B;
+        if (Id==Play || Id==Publish || Id==Verify) Data=B;
         else
         {
             const int32 I=Id-(Id>=PlayBase ? PlayBase : EditBase);
             if (!S.Files.IsValidIndex(I)) return;
             const auto& F=S.Files[I];
-            if (!Data.Read(F.Path)) { S.Notice=TEXT("无法读取关卡，请检查文件格式和版本"); return; }
+            if (!S.ReadTemplateOrFile(F,Data)) { S.Notice=TEXT("无法读取关卡，请检查文件格式和版本"); return; }
             if (Id<PlayBase)
             {
                 S.Edit(MoveTemp(Data),F.Official ? FString() : F.Path);
@@ -204,8 +269,10 @@ void APBHUD::BoardCommand(int32 Id)
         S.Notice=S.Validate(Data);
         if (!S.Notice.IsEmpty()) return;
         S.Playing=MoveTemp(Data);
-        S.FromEditor=Id==Play;
-        UPBBoards::OpenGame(this,TEXT("PBLocal=1"));
+        S.FromEditor=Id==Play || Id==Publish || Id==Verify;
+        Buttons.Reset();
+        UPBBoards::OpenGame(this,Id==Publish ? TEXT("PBLocal=1?PBPublish=1") :
+            Id==Verify ? TEXT("PBLocal=1?PBVerify=1") : TEXT("PBLocal=1"));
     }
     else if (Id>=PlusBase)
     {
@@ -214,15 +281,16 @@ void APBHUD::BoardCommand(int32 Id)
         if (!S.Parts.IsValidIndex(I)) return;
         const auto& Type=S.Parts[I];
         const int32 Last=B.Modules.FindLastByPredicate([&](const FPBPart& M){return M.Type==Type;});
-        if (Add && B.Modules.Num()<128) { S.Snapshot(); B.Modules.Add(FPBPart{Type}); }
-        if (!Add && Last>=0) { S.Snapshot(); B.Modules.RemoveAt(Last); }
+        if (Add && B.Modules.Num()<128) { S.Snapshot(); B.Solution={}; B.Modules.Add(FPBPart{Type}); }
+        if (!Add && Last>=0) { S.Snapshot(); B.Solution={}; B.Modules.RemoveAt(Last); }
     }
     else if (Id>=BrushBase) Brush=Id-BrushBase;
 }
 
 bool APBHUD::PaintInput(APlayerController& PC)
 {
-    if (NameDialog || Overlay!=EOverlay::Editor || Pending || !PendingDeletePath.IsEmpty())
+    if (bOfficial) return NameDialog || DragOfficial(PC);
+    if (NameDialog || EditStep>=0 || Overlay!=EOverlay::Editor || Pending || !PendingDeletePath.IsEmpty())
     {
         Painting=false;
         OrbitMouse.Reset();
@@ -239,8 +307,7 @@ bool APBHUD::PaintInput(APlayerController& PC)
     if (Press(EKeys::Down)) S.Center.X-=3;
     if (PC.IsInputKeyDown(EKeys::LeftControl) || PC.IsInputKeyDown(EKeys::RightControl))
     {
-        if (Press(EKeys::Z)) S.Undo(false);
-        if (Press(EKeys::Y)) S.Undo(true);
+        if (Press(EKeys::Z)) S.Undo(PC.IsInputKeyDown(EKeys::LeftShift) || PC.IsInputKeyDown(EKeys::RightShift));
         if (Press(EKeys::S)) BoardCommand(Save);
     }
     float X,Y;
@@ -283,12 +350,18 @@ bool APBHUD::PaintCell(FIntPoint P,bool Right,bool Pressed)
         Painting=true;
         LastPaint=P;
         const auto* C=S.Draft.Tiles.Find({P.X,P.Y,S.Layer});
-        Erasing=C && ((Brush==SocketTool && C->Socket) || (Brush==RollTool && C->Roll));
+        Erasing=C && ((S.Parts.IsValidIndex(Brush-PickupBase) && C->Pickup==S.Parts[Brush-PickupBase]) || (Brush==SocketTool && C->Socket) || (Brush==RollTool && C->Roll));
     }
     auto& Tiles=S.Draft.Tiles;
     auto Paint=[&](FIntPoint XY){
         const FIntVector Cell(XY.X,XY.Y,S.Layer);
         if (FMath::Max(FMath::Abs(Cell.X),FMath::Abs(Cell.Y))>512) return;
+        if (S.Parts.IsValidIndex(Brush-PickupBase))
+        {
+            if (auto* C=Tiles.Find(Cell)) C->Pickup=Right || Erasing ? FString() : S.Parts[Brush-PickupBase];
+            else S.Notice=TEXT("请先绘制地块，再放置组件");
+            return;
+        }
         if (Right || Brush==Rubber) { Tiles.Remove(Cell); return; }
         if (Brush==SocketTool || Brush==RollTool)
         {
@@ -319,6 +392,11 @@ bool APBHUD::PaintCell(FIntPoint P,bool Right,bool Pressed)
     const int32 Steps=FMath::Max(1,FMath::Max(FMath::Abs(Delta.X),FMath::Abs(Delta.Y)));
     for (int32 I=1;I<=Steps;++I)
         Paint(LastPaint+FIntPoint(FMath::RoundToInt(double(Delta.X)*I/Steps),FMath::RoundToInt(double(Delta.Y)*I/Steps)));
+    if (S.Draft.Published() && S.Draft.LayoutKey()!=S.Draft.Solution.Layout)
+    {
+        S.Draft.Solution={};
+        S.Notice=TEXT("布局已改变，请重新发布验证");
+    }
     LastPaint=P;
     return true;
 }
@@ -332,6 +410,7 @@ void APBHUD::BoardScreen()
     auto Btn=[this](float X,float Y,float W,const FString& Text,int32 Id,bool Lit=false){
         Button(X,Y,W,36,Text,EAction::Board,Id,Lit);
     };
+    if (bOfficial && S.CanEditOfficial()) { OfficialScreen(); return; }
     Control(TEXT("Slot_Back"),EAction::Back);
     if (Overlay==EOverlay::Library)
     {
@@ -346,10 +425,11 @@ void APBHUD::BoardScreen()
             const auto& F=S.Files[I];
             const float Y=150+(I%8)*53;
             Rect(L,Y,810,46,FLinearColor(.016,.036,.055));
-            Label(F.Title.Left(23),L+25,Y+23,1.05,FLinearColor::White,false,true);
+            if (!F.Official) Label(F.Published ? TEXT("已发布") : TEXT("草稿"),L+387,Y+23,.9,F.Published ? Aqua : Grey,true);
+            Label(F.Title.Left(F.Official ? 23 : 15),L+25,Y+23,1.05,FLinearColor::White,false,true);
             if (!F.Official) Button(L+440,Y+5,100,36,TEXT("删除"),EAction::DeleteBoard,I);
             Btn(L+555,Y+5,124,F.Official ? TEXT("编辑副本") : TEXT("编辑"),EditBase+I);
-            Btn(L+690,Y+5,110,TEXT("游玩"),PlayBase+I,true);
+            Btn(L+690,Y+5,110,F.Official || F.Published ? TEXT("游玩") : TEXT("试玩"),PlayBase+I,true);
         }
         if (S.Page>0) Btn(L,590,114,TEXT("上一页"),Prev);
         if (S.Page*8+8<S.Files.Num()) Btn(L+696,590,114,TEXT("下一页"),Next);
@@ -384,7 +464,8 @@ void APBHUD::BoardScreen()
         Btn(24,550,194,TEXT("螺旋转座"),Socket,Brush==SocketTool);
         Btn(24,592,194,TEXT("滚压触点   R"),Roll,Brush==RollTool);
         Btn(24,650,194,TEXT("擦除"),Erase,Brush==Rubber);
-        Label(TEXT("初始组件"),R,99,1.2,Aqua,false,true);
+        Label(TEXT("组件"),R,93,1.2,Aqua,false,true);
+        Label(TEXT("点名称放置   ± 调初始数量"),R,119,.76,Grey,false,true);
         if (PartPage>0) Btn(R+100,80,44,TEXT("<"),PrevPart);
         if (PartPage*6+6<S.Parts.Num()) Btn(R+154,80,44,TEXT(">"),NextPart);
         for (int32 I=PartPage*6;I<FMath::Min(PartPage*6+6,S.Parts.Num());++I)
@@ -394,13 +475,21 @@ void APBHUD::BoardScreen()
             const float Y=141+(I%6)*78;
             int32 Count=0;
             for (const auto& M:B.Modules) if (M.Type==Key) ++Count;
-            Sprite(Spec->Sprite,R,Y-7,24);
-            Label(Spec->Label.ToString().Left(9),R+33,Y-4,1);
+            Button(R,Y-13,198,30,Spec->Label.ToString().Left(9),EAction::Board,PickupBase+I,Brush==PickupBase+I);
+            Sprite(Spec->Sprite,R+12,Y-10,24);
             Btn(R,Y+18,58,TEXT("-"),MinusBase+I);
             Label(FString::FromInt(Count),R+98,Y+36,1.2,Aqua,true);
             Btn(R+140,Y+18,58,TEXT("+"),PlusBase+I);
         }
-        if (B.Seal) Btn(R,625,198,TEXT("解除回转盘封印"),Seal);
+        if (S.CanEditOfficial()) Button(R,547,198,38,TEXT("编辑官方关卡"),EAction::Official,0,true);
+        if (B.Seal) Btn(R,591,198,TEXT("解除回转盘封印"),Seal);
+        Btn(R,639,198,B.Published() ? TEXT("重新发布") : TEXT("发布"),Publish,true);
+        if (B.Published())
+        {
+            Btn(Mid-354,80,128,TEXT("编辑攻略"),EditGuide);
+            Btn(Mid+226,80,128,TEXT("复验"),Verify);
+        }
+        else Label(TEXT("未发布"),Mid-290,98,.94,Grey,true);
         const auto O=Origin(Width,Height);
         const int32 Z=S.Zoom;
         Btn(Mid-202,80,70,TEXT("下层"),LayerDown);
@@ -446,9 +535,14 @@ void APBHUD::BoardScreen()
             if (C->Surface==Deck) Name.Reset();
             const auto Ink=Tint.GetLuminance()>.36 ? FLinearColor::Black : FLinearColor::White;
             if (Surface && (C->Socket || Surface->Trait==EPBDeckTrait::Reverse)) Name+=Surface->TurnSign()>0 ? TEXT("顺") : TEXT("逆");
+            if (const auto* Type=S.Types.Find(C->Pickup))
+            {
+                const float Size=FMath::Clamp(Z*.39f,9.f,25.f);
+                Sprite(Type->GetDefaultObject()->Sprite,P.X+Z*.47-Size,P.Y-Z*.47,Size);
+            }
             if (C->Roll) Name+=Surface && Surface->Circuit==EPBCircuit::Switch ? TEXT("R+") : TEXT("R");
             if (!Active) Name+=FString::Printf(TEXT(" %d"),L);
-            Label(Name,P.X,P.Y,FMath::Min(.95f,Z/(S.SideView ? 52.f : 42.f)),Ink,true);
+            Label(Name,P.X,P.Y+(C->Pickup.IsEmpty() ? 0 : Z*.15f),FMath::Min(.95f,Z/(S.SideView ? 52.f : 42.f)),Ink,true);
         };
         const double HalfWidth=(Mid-245)/Z,HalfHeight=Height*.5/Z;
         const double Det=Projection.Row.X*Projection.Col.Y-Projection.Row.Y*Projection.Col.X;
@@ -478,14 +572,31 @@ void APBHUD::BoardScreen()
                 DrawCell(I,J,S.Layer,S.SideView ? nullptr : B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
         while (NextCell<Cells.Num()) DrawTile(Cells[NextCell++]);
         if (HoverCenter.IsSet()) Outline(HoverCenter.GetValue(),Aqua,2);
-        Label(S.SideView ? TEXT("中键拖动旋转    V 俯视    PgUp / PgDn 换层    仅编辑当前层    右键擦除    滚轮缩放    方向键平移")
+        if (S.Parts.IsValidIndex(Brush-PickupBase))
+            Label(TEXT("放置")+S.Types[S.Parts[Brush-PickupBase]].GetDefaultObject()->Label.ToString()+TEXT("    点击地块放置或替换，再点或右键移除组件"),Mid,Height-43,.92,Aqua,true);
+        else Label(S.SideView ? TEXT("中键拖动旋转    V 俯视    PgUp / PgDn 换层    仅编辑当前层    右键擦除    滚轮缩放    方向键平移")
             : TEXT("PgUp / PgDn 换层    V 切视角    仅编辑当前层    右键擦除    滚轮缩放    方向键平移"),Mid,Height-43,.87,Grey,true);
     }
     Label(S.Notice,Mid,Height-17,.93,Gold,true);
-    if (Pending || NameDialog || !PendingDeletePath.IsEmpty())
+    if (Pending || NameDialog || EditStep>=0 || !PendingDeletePath.IsEmpty())
     {
         Buttons.Reset();
         Rect(0,0,Width,Height,FLinearColor(0,0,0,.83));
+        if (NameDialog) return;
+        if (EditStep>=0) { StepEditor(); return; }
+        if (Pending==Publish)
+        {
+            const float Y=Height*.5f;
+            Panel(Mid-350,Y-145,700,290,Aqua);
+            Label(TEXT("发布前，请亲自通关一次"),Mid,Y-101,1.45,Aqua,true);
+            Label(TEXT("系统会录制改装和操作，通关后自动回放验证并生成可编辑攻略。"),Mid,Y-53,.94,FLinearColor::White,true);
+            Label(TEXT("重开或坠落将重新录制。中途退出不会发布。"),Mid,Y-16,.94,Grey,true);
+            Label(B.Published() ? TEXT("验证通过后会保存本机关卡，替换原录制和攻略修改。") :
+                TEXT("验证通过后自动保存到本机关卡，不会上传。"),Mid,Y+21,.94,Gold,true);
+            Btn(Mid-165,Y+70,144,TEXT("取消"),Cancel);
+            Btn(Mid+12,Y+70,155,TEXT("开始试玩"),Confirm,true);
+            return;
+        }
         if (!PendingDeletePath.IsEmpty())
         {
             const auto* Target=S.Files.FindByPredicate([this](const FPBBoardFile& F){return F.Path==PendingDeletePath;});

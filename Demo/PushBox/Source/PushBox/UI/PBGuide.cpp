@@ -37,7 +37,7 @@ void APBHUD::OpenGuide(const APBBox& Box)
     TSharedPtr<FJsonObject> Book;
     const TArray<TSharedPtr<FJsonValue>>* Stages=nullptr;
 
-    if (!Room->bIndependent && FFileHelper::LoadFileToString(File,*(FPaths::ProjectDir()/TEXT("Design/Guides.json"))) &&
+    if (!Room->bIndependent && !Room->bCustomBoard && FFileHelper::LoadFileToString(File,*(FPaths::ProjectDir()/TEXT("Design/Guides.json"))) &&
         FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(File),Book) && Book.IsValid() &&
         Book->TryGetArrayField(Id,Stages))
     {
@@ -52,7 +52,12 @@ void APBHUD::OpenGuide(const APBBox& Box)
                 AddStage(Stop,Faces,Steps);
         }
     }
-    if (GuidePages.IsEmpty())
+    if (Room->bIndependent || Room->bCustomBoard)
+    {
+        for (const auto& Stage:Boards()->ActiveGuide.Stages)
+            AddStage(Stage.Stop,Stage.Faces,Stage.Steps);
+    }
+    if (GuidePages.IsEmpty() || (Room->bIndependent && !Room->Hint.IsEmpty()))
     {
         // Player-authored boards retain their own free-form hint.
         TArray<FString> Lines,Rows;
@@ -105,11 +110,12 @@ void APBHUD::Guide(const APBBox& Box)
             Label(Names[I],A,B-22,.87,Used ? Cyan : Muted,true);
             if (!Used) { Label(TEXT("—"),A,B+10,1,Muted,true); continue; }
             const int32 Key=FCString::Atoi(*Part)-1;
-            const auto& Items=Box.Inventory()->Items();
-            const auto* Spec=Items.IsValidIndex(Key) ? Items[Key].Spec() : nullptr;
+            const auto& Types=Boards()->ActiveGuide.ItemTypes;
+            const auto* Spec=Types.IsValidIndex(Key) ? Boards()->Types.FindRef(Types[Key]).GetDefaultObject() : nullptr;
             if (Spec) Sprite(Spec->Sprite,A-54,B-10,36);
             const FString Name=Spec ? Spec->Label.ToString() : FString();
-            const FString Arrow=Part.Len()>1 ? FString(TEXT("箭头朝"))+Part.Mid(1) : FString();
+            const FString Heading=Part.Mid(FString::FromInt(Key+1).Len());
+            const FString Arrow=Heading.IsEmpty() ? FString() : FString(TEXT("箭头朝"))+Heading;
             Label(Name,A+22,B+(Arrow.IsEmpty()?8:0),.94,FLinearColor::White,true);
             Label(Arrow,A+22,B+22,.88,Gold,true);
         }
@@ -124,13 +130,19 @@ void APBHUD::Guide(const APBBox& Box)
     {
         const float Row=Y+154+I*48;
         Label(FString::Printf(TEXT("%02d"),Sheet.First+I),Left+15,Row,1,Cyan,true);
-        Label(Sheet.Steps[I],Left+46,Row,1,FLinearColor::White,false,true);
+        const FString& Line=Sheet.Steps[I];
+        if (Diagram && Line.Len()>24)
+        {
+            Label(Line.Left(24),Left+46,Row-11,.85,FLinearColor::White,false,true);
+            Label(Line.Mid(24),Left+46,Row+11,.85,FLinearColor::White,false,true);
+        }
+        else Label(Line,Left+46,Row,1,FLinearColor::White,false,true);
     }
     if (Diagram)
     {
         Label(TEXT("推进方向与喷口相反。未标时间时，停稳后再行动。"),Left,Y+478,.85,Muted,false,true);
         const auto* Next=GuidePages.IsValidIndex(GuideIndex+1) ? &GuidePages[GuideIndex+1] : nullptr;
-        Label(Next ? (Next->bContinued ? TEXT("下一页继续操作，无需改装") : TEXT("到达装配位置后，按下一页改装")) : TEXT("连续推进时逐格操作，计时从上一次动作开始。"),
+        Label(Next && Next->Faces.IsEmpty() ? TEXT("下一页是作者提示") : Next ? (Next->bContinued ? TEXT("下一页继续操作，无需改装") : TEXT("到达装配位置后，按下一页改装")) : TEXT("连续推进时逐格操作，计时从上一次动作开始。"),
               Left,Y+508,.87,Cyan,false,true);
     }
     Rect(X+28,Y+534,1064,1,Edge);

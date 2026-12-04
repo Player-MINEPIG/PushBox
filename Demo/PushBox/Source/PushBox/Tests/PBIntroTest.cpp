@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
 #include "Player/PBBox.h"
@@ -120,8 +121,19 @@ namespace
                     PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_Done"));
                     break;
                 case 14:
-                    if (!Shows(TEXT("按 A 或点击"))) return false;
-                    PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_DockA"));
+                    if (!NumberKeyDown)
+                    {
+                        if (!Shows(TEXT("按 A 或点击"))) return false;
+                        BeforeNumberKey=Box->GetActorLocation();
+                        PC->InputKey(FInputKeyParams(EKeys::One,IE_Pressed,1.));
+                        NumberKeyDown=true;
+                        Next=Now+.85;
+                        return false;
+                    }
+                    PC->InputKey(FInputKeyParams(EKeys::One,IE_Released,0.));
+                    Test.TestTrue(TEXT("Number key leaves the equipped box in place"),
+                        Box->GetActorLocation().Equals(BeforeNumberKey,1.));
+                    PC->InputKey(FInputKeyParams(EKeys::A,IE_Pressed,1.));
                     break;
                 case 16:
                     if (!Shows(TEXT("前往下一关"))) return false;
@@ -130,6 +142,7 @@ namespace
                     break;
                 case 15:
                     if (!Shows(TEXT("还差一格")) || !Shows(TEXT("按 A 或点击"))) return false;
+                    PC->InputKey(FInputKeyParams(EKeys::A,IE_Released,0.));
                     PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_DockA"));
                     break;
                 }
@@ -143,6 +156,8 @@ namespace
     private:
         FAutomationTestBase& Test;
         int32 Step=0,Captured=INDEX_NONE;
+        bool NumberKeyDown=false;
+        FVector BeforeNumberKey=FVector::ZeroVector;
         double Next=0,Deadline=FPlatformTime::Seconds()+30.;
     };
 }
