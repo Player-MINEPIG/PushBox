@@ -11,30 +11,55 @@ void UPBInventory::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
     if (FApp::IsUnattended()) return;
-    auto Read=[](const TCHAR* Key,TSet<FName>& Wins)
+    ReadProgress(GGameUserSettingsIni);
+}
+
+void UPBInventory::ReadProgress(const FString& File)
+{
+    auto Read=[&File](const TCHAR* Key,TSet<FName>& Wins)
     {
         TArray<FString> Values;
-        GConfig->GetArray(ProgressSection,Key,Values,GGameUserSettingsIni);
+        GConfig->GetArray(ProgressSection,Key,Values,File);
         for (const FString& Value:Values) Wins.Add(FName(*Value));
     };
     Read(TEXT("Normal"),NormalWins);
     Read(TEXT("Hard"),HardWins);
-    GConfig->GetBool(ProgressSection,TEXT("AllOpen"),bAllOpen,GGameUserSettingsIni);
+    Read(TEXT("Rewards"),Claimed);
+    TArray<FString> Values;
+    GConfig->GetArray(ProgressSection,TEXT("Collected"),Values,File);
+    for (const auto& Id:Values) Collected.Add(Id);
+    GConfig->GetBool(ProgressSection,TEXT("HasLibrary"),InitializedLibrary,File);
+    Values.Reset();
+    GConfig->GetArray(ProgressSection,TEXT("Library"),Values,File);
+    for (const auto& Path:Values)
+        if (auto* Type=LoadClass<UPBModule>(nullptr,*Path)) Owned.AddDefaulted_GetRef().Type=Type;
+    GConfig->GetBool(ProgressSection,TEXT("AllOpen"),bAllOpen,File);
 }
 
 void UPBInventory::SaveProgress() const
 {
-    if (FApp::IsUnattended()) return;
-    auto Write=[](const TCHAR* Key,const TSet<FName>& Wins)
+    if (!FApp::IsUnattended()) WriteProgress(GGameUserSettingsIni);
+}
+
+void UPBInventory::WriteProgress(const FString& File) const
+{
+    auto Write=[&File](const TCHAR* Key,const TSet<FName>& Wins)
     {
         TArray<FString> Values;
         for (FName Id:Wins) Values.Add(Id.ToString());
-        GConfig->SetArray(ProgressSection,Key,Values,GGameUserSettingsIni);
+        GConfig->SetArray(ProgressSection,Key,Values,File);
     };
     Write(TEXT("Normal"),NormalWins);
     Write(TEXT("Hard"),HardWins);
-    GConfig->SetBool(ProgressSection,TEXT("AllOpen"),bAllOpen,GGameUserSettingsIni);
-    GConfig->Flush(false,GGameUserSettingsIni);
+    Write(TEXT("Rewards"),Claimed);
+    TArray<FString> Library;
+    for (const auto& Item:Owned)
+        if (!Item.Borrowed && !Item.Pending) Library.Add(Item.Type->GetPathName());
+    GConfig->SetArray(ProgressSection,TEXT("Library"),Library,File);
+    GConfig->SetArray(ProgressSection,TEXT("Collected"),Collected.Array(),File);
+    GConfig->SetBool(ProgressSection,TEXT("HasLibrary"),InitializedLibrary,File);
+    GConfig->SetBool(ProgressSection,TEXT("AllOpen"),bAllOpen,File);
+    GConfig->Flush(false,File);
 }
 
 bool UPBInventory::Cleared(FName Id,bool Hard) const
@@ -44,10 +69,32 @@ bool UPBInventory::Cleared(FName Id,bool Hard) const
 
 bool UPBInventory::CanPlay(const UPBCampaign& Campaign,int32 Index,bool Hard) const
 {
-    if (!Campaign.Floors.IsValidIndex(Index)) return false;
-    if (bAllOpen) return true;
-    if (Hard) return NormalWins.Contains(Campaign.Floors[Index].FloorId);
-    return Index==0 || NormalWins.Contains(Campaign.Floors[Index-1].FloorId);
+    if (!Campaign.Floors.IsValidIndex(Index) || !Campaign.Floors[Index].Available[Hard]) return false;
+    if (bAllOpen || Cleared(Campaign.Floors[Index].FloorId,Hard)) return true;
+    const int32 Required=RequiredNormal(Campaign,Index,Hard);
+    return Required==INDEX_NONE || NormalWins.Contains(Campaign.Floors[Required].FloorId);
+}
+
+int32 UPBInventory::RequiredNormal(const UPBCampaign& Campaign,int32 Index,bool Hard)
+{
+    for (int32 I=Hard ? Index : Index-1;I>=0;--I)
+        if (Campaign.Floors[I].Available[0]) return I;
+    return INDEX_NONE;
+}
+
+int32 UPBInventory::LastPlayableNormal(const UPBCampaign& Campaign) const
+{
+    for (int32 I=Campaign.Floors.Num()-1;I>=0;--I)
+        if (CanPlay(Campaign,I,false)) return I;
+    return INDEX_NONE;
+}
+
+bool UPBInventory::ReachedInOrder(const UPBCampaign& Campaign,int32 Index,bool Hard) const
+{
+    // Beating a later floor via All Open does not fill gaps in the normal route.
+    for (int32 I=0;I<Index+int32(Hard);++I)
+        if (Campaign.Floors[I].Available[0] && !NormalWins.Contains(Campaign.Floors[I].FloorId)) return false;
+    return true;
 }
 
 void UPBInventory::ToggleAll()
@@ -58,8 +105,9 @@ void UPBInventory::ToggleAll()
 
 void UPBInventory::PrepareSelection()
 {
-    Owned.Reset();
-    Claimed.Reset();
+    Owned.RemoveAll([](const FPBItem& I){return I.Pending || I.Borrowed;});
+    PendingPickups.Reset();
+    for (auto& Item:Owned) { Item.Face=INDEX_NONE; Item.MountTurns=0; }
     EntryFaces.Reset();
     Orientation = EntryOrientation = FQuat::Identity;
 }
@@ -101,34 +149,74 @@ FString UPBInventory::CollectExit(const APBRoom& Room)
     if (!Floor) return {};
     if (Room.bIndependent) return {};
     auto& Wins=Room.bHard ? HardWins : NormalWins;
-    if (!Wins.Contains(Room.FloorId))
+    Wins.Add(Room.FloorId);
+    for (auto& Item:Owned) Item.Pending=false;
+    Collected.Append(PendingPickups);
+    PendingPickups.Reset();
+    FString Reward;
+    if (!Claimed.Contains(Room.FloorId))
     {
-        Wins.Add(Room.FloorId);
-        SaveProgress();
+        Claimed.Add(Room.FloorId);
+        Reward=Grant(Floor->ExitGrants);
     }
-    if (Claimed.Contains(Room.FloorId)) return {};
-    Claimed.Add(Room.FloorId);
-    return Grant(Floor->ExitGrants);
+    SaveProgress();
+    return Reward;
+}
+
+bool UPBInventory::Available(const APBTile& Tile) const
+{
+    return Tile.Pickup && !Collected.Contains(Tile.PickupId) && !PendingPickups.Contains(Tile.PickupId);
+}
+
+FString UPBInventory::Pickup(const APBTile& Tile)
+{
+    if (!Available(Tile)) return {};
+    PendingPickups.Add(Tile.PickupId);
+    auto& Item=Owned.AddDefaulted_GetRef();
+    Item.Type=Tile.Pickup;
+    Item.Pending=true;
+    return Item.Spec()->Label.ToString();
 }
 
 void UPBInventory::Arrive(const APBRoom& Room)
 {
     bHard=Room.bHard;
-    const bool Direct=Room.bHasBoardInventory && Owned.IsEmpty() && Claimed.IsEmpty();
-    if (Direct)
+    PendingPickups.Reset();
+    Owned.RemoveAll([](const FPBItem& I){return I.Pending || I.Borrowed;});
+    const auto& Floors=Room.Campaign->Floors;
+    if (Room.bIndependent)
     {
-        const auto& Initial=Room.BoardInventory;
-        Grant(Initial);
-        for (int32 I=0;I<Initial.Num();++I) Fit(I,Initial[I].PreferredFace);
+        Owned.Reset();
+        Grant(Room.BoardInventory);
+        for (int32 I=0;I<Owned.Num();++I) Fit(I,Room.BoardInventory[I].PreferredFace);
     }
-    if (!Direct && Owned.IsEmpty()) Grant(Room.Campaign->Floors[0].ArrivalGrants);
-    for (const FPBChapter& Floor : Room.Campaign->Floors)
+    else
     {
-        if (Floor.FloorId==Room.FloorId) break;
-        if (!Claimed.Contains(Floor.FloorId))
+        if (!InitializedLibrary)
         {
-            if (!Direct) Grant(Floor.ExitGrants);
-            Claimed.Add(Floor.FloorId);
+            // Older saves only recorded wins. Reconstruct earned rewards once.
+            Grant(Room.Campaign->StartingLibrary);
+            for (const auto& F:Floors)
+                if (NormalWins.Contains(F.FloorId) || HardWins.Contains(F.FloorId))
+                {
+                    Grant(F.ExitGrants);
+                    Claimed.Add(F.FloorId);
+                }
+            InitializedLibrary=true;
+            SaveProgress();
+        }
+        const int32 Index=Floors.IndexOfByPredicate([&](const FPBChapter& F){return F.FloorId==Room.FloorId;});
+        if (bAllOpen && Index>=0 && !ReachedInOrder(*Room.Campaign,Index,bHard))
+        {
+            TMap<UClass*,int32> Remaining;
+            for (const auto& Item:Owned) ++Remaining.FindOrAdd(Item.Type.Get());
+            for (const auto& G:Room.BoardInventory)
+                if (--Remaining.FindOrAdd(G.Module.Get())<0)
+                {
+                    auto& Item=Owned.AddDefaulted_GetRef();
+                    Item.Type=G.Module;
+                    Item.Borrowed=true;
+                }
         }
     }
     EntryTurns.Reset();
@@ -144,6 +232,8 @@ void UPBInventory::Arrive(const APBRoom& Room)
 
 void UPBInventory::RestoreEntry()
 {
+    PendingPickups.Reset();
+    Owned.SetNum(EntryFaces.Num());
     Orientation = EntryOrientation;
     for (int32 I = 0; I < Owned.Num(); ++I)
     {

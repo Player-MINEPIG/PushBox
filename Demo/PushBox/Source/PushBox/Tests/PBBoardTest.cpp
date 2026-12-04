@@ -200,7 +200,7 @@ namespace
                     for (const auto& F:S->Files)
                     {
                         FPBBoard B;
-                        Test.TestTrue(F.Path,B.Read(F.Path) && S->Validate(B).IsEmpty());
+                        Test.TestTrue(F.Title,S->ReadTemplateOrFile(F,B) && S->Validate(B).IsEmpty());
                     }
                     FScreenshotRequest::RequestScreenshot(TEXT("BoardLibrary"),true,false);
                     return true;

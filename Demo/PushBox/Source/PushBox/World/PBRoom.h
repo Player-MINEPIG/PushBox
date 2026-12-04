@@ -48,12 +48,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tile") TObjectPtr<UPBSurface> Surface;
     UPROPERTY(EditAnywhere, Category="Tile") bool bTurnSocket = false;
     UPROPERTY(EditAnywhere, Category="Tile") bool bRollContact = false;
+    UPROPERTY(Transient) TSubclassOf<UPBModule> Pickup;
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void BeginPlay() override;
     bool HasSocket() const { return bTurnSocket || (Surface && Surface->Trait==EPBDeckTrait::Reverse); }
     void DisplayCircuit(bool bActive);
     void DisplaySocket(bool bReady);
     void DisplayLift(bool bUnlocked);
+    FString PickupId;
     void ShowRewards(const TArray<struct FPBGrant>& Grants);
     void ClearRewards();
     virtual void Tick(float Dt) override;
@@ -97,6 +99,9 @@ USTRUCT(BlueprintType)
 struct FPBChapter
 {
     GENERATED_BODY()
+    TSharedPtr<struct FPBBoard> Override[2];
+    FString Name[2];
+    bool Available[2]={true,true};
     UPROPERTY(EditAnywhere, Category="Floor") FName FloorId;
     UPROPERTY(EditAnywhere, Category="Floor") FString Caption;
     UPROPERTY(EditAnywhere, Category="Floor") FString Section;
@@ -110,6 +115,7 @@ class PUSHBOX_API UPBCampaign : public UDataAsset
 {
     GENERATED_BODY()
 public:
+    UPROPERTY(Transient) TArray<FPBGrant> StartingLibrary;
     UPROPERTY(EditAnywhere, Category="Campaign") TArray<FPBChapter> Floors;
     UPROPERTY(EditAnywhere, Category="Campaign") TArray<TObjectPtr<UPBSurface>> SurfaceLibrary;
 };
@@ -127,9 +133,11 @@ public:
     UPROPERTY(EditInstanceOnly, Category="Room") TObjectPtr<APBTile> StartTile;
     UPROPERTY(EditInstanceOnly, Category="Room") TObjectPtr<APBTile> ExitTile;
     UPROPERTY(EditAnywhere, Category="Room") TObjectPtr<UPBCampaign> Campaign;
+    bool bCustomBoard=false;
     bool bIndependent=false;
     bool bHasBoardInventory=false;
     UPROPERTY(Transient) TArray<FPBGrant> BoardInventory;
+    int32 NextFloorIndex() const;
     bool HasNextFloor() const;
     static constexpr double CellSize = 100.;
     static FIntPoint Grid(const FVector& World);

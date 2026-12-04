@@ -478,11 +478,18 @@ FString APBRoom::CircuitStatus() const
     return Status;
 }
 
+int32 APBRoom::NextFloorIndex() const
+{
+    if (!Campaign) return INDEX_NONE;
+    const int32 Index=Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){return F.FloorId==FloorId;});
+    if (Index>=0)
+        for (int32 I=Index+1;I<Campaign->Floors.Num();++I)
+            if (Campaign->Floors[I].Available[bHard]) return I;
+    return INDEX_NONE;
+}
+
 bool APBRoom::HasNextFloor() const
 {
-    if (!Campaign) return false;
-    const int32 Index = Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){ return F.FloorId == FloorId; });
-    return Index != INDEX_NONE && Campaign->Floors.IsValidIndex(Index+1)
-        && (!bHard || GetGameInstance()->GetSubsystem<UPBInventory>()->CanPlay(*Campaign,Index+1,true));
+    return Campaign && GetGameInstance()->GetSubsystem<UPBInventory>()->CanPlay(*Campaign,NextFloorIndex(),bHard);
 }
 

@@ -12,6 +12,7 @@ struct FPBItem
     UPROPERTY() TSubclassOf<UPBModule> Type;
     int32 Face = INDEX_NONE;
     int32 MountTurns = 0;
+    bool Borrowed=false, Pending=false;
     double ReadyAt = 0.;
     const UPBModule* Spec() const { return Type.GetDefaultObject(); }
 };
@@ -23,11 +24,16 @@ class PUSHBOX_API UPBInventory : public UGameInstanceSubsystem
 public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     bool Cleared(FName Id,bool Hard) const;
+    static int32 RequiredNormal(const UPBCampaign& Campaign,int32 Index,bool Hard);
+    int32 LastPlayableNormal(const UPBCampaign& Campaign) const;
     bool CanPlay(const UPBCampaign& Campaign,int32 Index,bool Hard) const;
     bool AllOpen() const { return bAllOpen; }
     void ToggleAll();
     void Arrive(const APBRoom& Room);
     FString CollectExit(const APBRoom& Room);
+    bool HasReward(FName Floor) const { return Claimed.Contains(Floor); }
+    bool Available(const APBTile& Tile) const;
+    FString Pickup(const APBTile& Tile);
     void RestoreEntry();
     void PrepareSelection();
     void RememberFloor(FName Id);
@@ -45,6 +51,12 @@ private:
     void SaveProgress() const;
     UPROPERTY() TArray<FPBItem> Owned;
     TSet<FName> Claimed;
+    TSet<FString> Collected, PendingPickups;
+    bool InitializedLibrary=false;
+    friend class FPickupJourney;
+    void ReadProgress(const FString& File);
+    void WriteProgress(const FString& File) const;
+    bool ReachedInOrder(const UPBCampaign& Campaign,int32 Index,bool Hard) const;
     TArray<int32> EntryFaces;
     TArray<int32> EntryTurns;
     bool bHard = false;

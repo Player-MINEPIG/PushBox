@@ -39,7 +39,7 @@ public:
     UFUNCTION(BlueprintCallable) void ArchiveGroup(int32 Group);
 private:
     enum class EOverlay { None, Menu, Guide, Refit, Archive, Floors, Library, Editor };
-    enum class EAction { Rate, ToggleIntro, Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Depart, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
+    enum class EAction { Rate, ToggleIntro, Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Depart, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, Official, LeaveBoard, DeleteBoard };
     UPROPERTY() TMap<FName,TObjectPtr<class UPBScreen>> Screens;
     TSet<FName> VisiblePages;
     UPBScreen* ActivePage=nullptr;
@@ -49,6 +49,16 @@ private:
     void HitPlate(const class UPBPlate* Frame,FVector2D P,FVector2D S,EAction Action,int32 Value);
     void RefitMap(const APBBox& Box);
     void BoardScreen();
+    void OfficialScreen();
+    void OfficialCommand(int32 Id);
+    friend class FOfficialJourney;
+    bool DragOfficial(APlayerController& PC);
+    bool OfficialPointer(FVector2D Point,bool Pressed,bool Down);
+    void OfficialNumber(const FString& Value);
+    enum class EOfficialEdit { None, Load, Write, Insert, Move };
+    EOfficialEdit OfficialEdit=EOfficialEdit::None;
+    bool bOfficial=false,bOfficialHard=false;
+    int32 OfficialPage=0,SourceRow=INDEX_NONE,TargetRow=INDEX_NONE,DragRow=INDEX_NONE,DropRow=INDEX_NONE;
     void BoardCommand(int32 Id);
     void LeaveBoard();
     void RenameBoard(bool Hint);
@@ -63,6 +73,9 @@ private:
     FIntPoint LastPaint=FIntPoint::ZeroValue;
     UPROPERTY(Transient) TObjectPtr<class UUserWidget> NameDialog;
     bool bEditingHint=false;
+    int32 EditStep=INDEX_NONE;
+    FString* DraftStep(int32 Index,FString* Stop=nullptr);
+    void StepEditor();
     UFUNCTION() void CommitBoardText(const FText& Text,ETextCommit::Type Method);
     void TurnMount(APBBox& Box,int32 Delta);
     struct FButton

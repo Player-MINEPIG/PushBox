@@ -136,8 +136,8 @@ void APBBox::BeginPlay()
     for (TActorIterator<APBRoom> It(GetWorld()); It; ++It) { Room = *It; break; }
     const auto* Mode=GetWorld()->GetAuthGameMode<APBGameMode>();
     if (!Room || !Mode) return;
-    Room->Campaign=Mode->ActiveCampaign.LoadSynchronous();
     auto* Boards=GetGameInstance()->GetSubsystem<UPBBoards>();
+    Room->Campaign=Boards->CampaignFor(Mode->ActiveCampaign.LoadSynchronous());
     const FString Options=Mode->OptionsString;
     const int32 Index=UGameplayStatics::GetIntOption(Options,TEXT("PBIndex"),0);
     if (!Room->Campaign || !Room->Campaign->Floors.IsValidIndex(Index))
@@ -153,7 +153,7 @@ void APBBox::BeginPlay()
     {
         Boards->Catalog(Room->Campaign);
         FPBBoard Data;
-        if ((!Local && !Data.Read(Path)) || !Boards->Install(*Room,Local ? Boards->Playing : Data,Local))
+        if ((!Local && !UPBBoards::ReadFloor(Room->Campaign->Floors[Index],Room->bHard,Data)) || !Boards->Install(*Room,Local ? Boards->Playing : Data,Local))
         {
             UE_LOG(LogTemp,Error,TEXT("Cannot load board %s"),*Path);
             Boards->Notice=TEXT("关卡数据无效，无法进入");
@@ -165,6 +165,14 @@ void APBBox::BeginPlay()
     if (!Room->IndexTiles()) return;
     Stock = Local ? NewObject<UPBInventory>(GetGameInstance()) : GetGameInstance()->GetSubsystem<UPBInventory>();
     EnterFloor();
+    if (Local && UGameplayStatics::HasOption(Options,TEXT("PBPublish")))
+        Publication=EPBPublishPhase::Recording;
+    if (Local && UGameplayStatics::HasOption(Options,TEXT("PBVerify")) && Boards->Playing.Published())
+    {
+        bRecheck=true;
+        Run=Boards->Playing.Solution;
+        Publication=EPBPublishPhase::Verifying;
+    }
     SyncVisuals(0.f);
 }
 
@@ -172,6 +180,12 @@ void APBBox::EnterFloor()
 {
     const bool Local=Room->bIndependent;
     LastFeedback.Reset();
+    if (!Local)
+    {
+        const int32 Index=Room->Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;});
+        Room->bCustomBoard=Room->Campaign->Floors[Index].Override[Room->bHard].IsValid();
+        Room->Title=FText::FromString(FString::Printf(TEXT("%02d  %s"),Index+1,*Room->Title.ToString()));
+    }
     Stock->Arrive(*Room);
     if (Room->bLayered)
     {
@@ -182,9 +196,7 @@ void APBBox::EnterFloor()
             Room->At(Start+FIntPoint(0,1),Room->StartHeight+2);
         Yaw=TargetYaw=Foreground ? 137. : -43.;
     }
-    const auto& Chapter=*Room->Campaign->Floors.FindByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;});
-    if (!Local) Room->StartTile->ShowRewards(Chapter.ArrivalGrants);
-    Room->ExitTile->ShowRewards(Chapter.ExitGrants);
+
     if (!Local) Stock->RememberFloor(Room->FloorId);
     bReady = true;
     BeginArrival();
@@ -192,6 +204,21 @@ void APBBox::EnterFloor()
 
 void APBBox::BeginArrival()
 {
+    const auto& Chapter=*Room->Campaign->Floors.FindByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;});
+    for (const auto& Pair:Room->MapTiles())
+    {
+        APBTile* Tile=Pair.Value;
+        TArray<FPBGrant> Display;
+        if (Tile==Room->StartTile && !Room->bIndependent) Display=Chapter.ArrivalGrants;
+        if (Tile==Room->ExitTile && !Stock->HasReward(Room->FloorId)) Display=Chapter.ExitGrants;
+        if (Tile->Pickup)
+        {
+            Tile->PickupId=FString::Printf(TEXT("%s/%d/%d/%d/%d/%s"),*Room->FloorId.ToString(),int32(Room->bHard),
+                Pair.Key.X,Pair.Key.Y,Pair.Key.Z,*Tile->Pickup->GetPathName());
+            if (Stock->Available(*Tile)) Display.AddDefaulted_GetRef().Module=Tile->Pickup;
+        }
+        if (Tile->Pickup || !Display.IsEmpty()) Tile->ShowRewards(Display);
+    }
     LastSupport = APBRoom::Grid(Room->StartTile->GetActorLocation());
     LastHeight=Room->StartHeight;
     Pos = Center(LastSupport,LastHeight);
@@ -252,6 +279,14 @@ void APBBox::Tick(float Dt)
         return;
     }
     if (!bReady) return;
+    if (Publication==EPBPublishPhase::Verifying)
+    {
+        auto* PC=Cast<APlayerController>(Controller);
+        if (PC && PC->WasInputKeyJustPressed(EKeys::Escape)) EndVerification(false,true);
+        else VerifyFrames();
+        SyncVisuals(Dt);
+        return;
+    }
     ReadInput();
     if (auto* PC=Cast<APlayerController>(Controller))
         if (auto* HUD=Cast<APBHUD>(PC->GetHUD()); HUD && HUD->BlocksGameplay())
@@ -259,22 +294,34 @@ void APBBox::Tick(float Dt)
             if (HUD->IsRefitting()) HUD->AdvanceRefit(*this,Dt);
             return;
         }
-    constexpr double FixedStep = 1./120.;
     Remainder += FMath::Min(double(Dt), .25)*GetGameInstance()->GetSubsystem<UPBBoards>()->PlayRate;
     while (Remainder >= FixedStep)
     {
-        const FVector Before = Pos;
-        Step(FixedStep);
-        if (State==EPBPhase::Free && bGround && Under()==Room->ExitTile && Room->ExitUnlocked()) FinishFloor();
-        if (State != EPBPhase::RideIn && (Pos-Before).SizeSquared()<1.)
-            Jelly.Advance((Pos-Before)*(APBRoom::CellSize/FixedStep), bGround && Pos.Equals(Before,.000001), FixedStep);
         Remainder -= FixedStep;
+        SimulateFrame();
+        if (Publication==EPBPublishPhase::Recording && State==EPBPhase::Complete)
+        {
+            Run.FinishFrame=RunFrame;
+            Publication=EPBPublishPhase::Verifying;
+            ResetAttempt();
+            break;
+        }
     }
     if (State==EPBPhase::RideOut && bLeftScreen) ChangeFloor();
     SyncVisuals(Dt);
     // Defer both teleports until a frame has actually shown the empty edge.
     if (State==EPBPhase::RideOut && Progress>=1.) bLeftScreen=true;
     bFellOffScreen=State==EPBPhase::Free && !bGround && Pos.Z<0. && Velocity.Z<0. && BelowScreen();
+}
+
+void APBBox::SimulateFrame()
+{
+    if (Publication==EPBPublishPhase::Recording || Publication==EPBPublishPhase::Verifying) ++RunFrame;
+    const FVector Before=Pos;
+    Step(FixedStep);
+    if (State==EPBPhase::Free && bGround && Under()==Room->ExitTile && Room->ExitUnlocked()) FinishFloor();
+    if (State!=EPBPhase::RideIn && (Pos-Before).SizeSquared()<1.)
+        Jelly.Advance((Pos-Before)*(APBRoom::CellSize/FixedStep),bGround && Pos.Equals(Before,.000001),FixedStep);
 }
 
 APBTile* APBBox::Under() const { return Room ? Room->At(Cell(Pos),FMath::RoundToInt(Pos.Z)) : nullptr; }
@@ -287,7 +334,12 @@ bool APBBox::CanRefit() const
 
 void APBBox::Fit(int32 Id,int32 Face)
 {
-    if (CanRefit() && Stock->Fit(Id,Face)) { DressFaces(); UPBAudio::Cue(this,TEXT("Select")); }
+    if (CanRefit() && Stock->Fit(Id,Face))
+    {
+        Accepted(EPBOperation::Fit,Id,Face);
+        DressFaces();
+        UPBAudio::Cue(this,TEXT("Select"));
+    }
 }
 
 void APBBox::ShowFeedback(FString Message)
@@ -307,13 +359,19 @@ void APBBox::Fire(int32 Id)
     const auto& Item = Stock->Items()[Id];
     if (Item.Face < 0)
     {
-        ShowFeedback(Item.Spec()->Label.ToString()+TEXT("仍在库存 · 到检修台装配"));
+        ShowFeedback(Item.Spec()->Label.ToString()+TEXT("仍在库存 · 在起点或改装地块安装"));
         return;
     }
     if (CooldownLeft(Id)>0.) return;
     const auto* Spec = Item.Spec();
+    const bool WasSettled=Settled();
     if (Spec->Activate(this,Cardinal(Rotation.RotateVector(Normal(Item.Face)))))
+    {
         Stock->SetReadyAt(Id,Time+Spec->Cooldown);
+        // A blocked roller or gyro consumes cooldown but produces no movement.
+        if (!(Spec->IsA<UPBRoller>() || Spec->IsA<UPBGyro>()) || State!=EPBPhase::Free)
+            Accepted(EPBOperation::Fire,Id,0,WasSettled);
+    }
     else
         ShowFeedback(TEXT("当前朝向或地面无法执行这个动作"));
 }
@@ -398,6 +456,7 @@ void APBBox::AlignRoller(int32 Id,int32 Turns)
     if (CanRefit() && Stock->Items().IsValidIndex(Id) && Stock->Items()[Id].Spec()->IsA<UPBRoller>())
     {
         Stock->Align(Id,Turns);
+        Accepted(EPBOperation::Align,Id,Stock->Items()[Id].MountTurns);
         DressFaces();
     }
 }
@@ -504,6 +563,18 @@ bool APBBox::Vault(FVector Outward)
     return true;
 }
 
+void APBBox::TakePickup(APBTile* Tile)
+{
+    const FString Name=Stock->Pickup(*Tile);
+    if (Name.IsEmpty()) return;
+    Tile->ClearRewards();
+    if (Tile==Room->ExitTile && !Stock->HasReward(Room->FloorId))
+        for (const auto& F:Room->Campaign->Floors)
+            if (F.FloorId==Room->FloorId) Tile->ShowRewards(F.ExitGrants);
+    ShowFeedback(TEXT("拾取 ")+Name+TEXT(" · 在起点或改装地块安装"));
+    UPBAudio::Cue(this,TEXT("Salvage"));
+}
+
 void APBBox::EnterTile(APBTile* Tile,FIntPoint From,FIntPoint To,bool FromRoll)
 {
     if (!Tile) { bGround = false; return; }
@@ -518,6 +589,7 @@ void APBBox::EnterTile(APBTile* Tile,FIntPoint From,FIntPoint To,bool FromRoll)
     const auto* Surface = Tile->Surface.Get();
     if (Surface->Trait==EPBDeckTrait::Brake && !Velocity.IsNearlyZero())
     {
+        TakePickup(Tile);
         Room->EnterCircuit(Tile,FromRoll);
         StartTraversal(EPBPhase::Return,Center(To,Pos.Z),.16);
         return;
@@ -536,11 +608,13 @@ void APBBox::EnterTile(APBTile* Tile,FIntPoint From,FIntPoint To,bool FromRoll)
             ShowFeedback(TEXT("被弹回了 · 保留余速再点火"));
             return;
         }
+        TakePickup(Tile);
         Room->EnterCircuit(Tile,FromRoll);
         ExitVelocity = Forward*Surface->ReleaseSpeed;
         StartTraversal(EPBPhase::Cross,Center(To,Pos.Z)+Forward*.501,.30);
         return;
     }
+    TakePickup(Tile);
     Room->EnterCircuit(Tile,FromRoll);
     if (Tile==Room->ExitTile && !Room->ExitUnlocked()) ShowFeedback(TEXT("电梯锁定 · 先在剩余星标上停稳"));
     Surface->OnEntered(this,Dir);
@@ -627,6 +701,12 @@ void APBBox::FreeStep(double Dt)
         AirStep(Dt);
         if (bFellOffScreen)
         {
+            if (Publication==EPBPublishPhase::Recording)
+            {
+                Restart();
+                ShowFeedback(TEXT("已从起点重新录制"));
+                return;
+            }
             Room->ResetCircuit();
             LastSupport=APBRoom::Grid(Room->StartTile->GetActorLocation());
             AirPull=false;
@@ -657,12 +737,9 @@ int32 APBBox::Destination(bool Next) const
     const auto& Floors=Room->Campaign->Floors;
     const FName Id=!Next && Room->bHard ? Stock->RememberedFloor(false) : Room->FloorId;
     int32 Index=Floors.IndexOfByPredicate([Id](const FPBChapter& F){return F.FloorId==Id;});
-    if (Next) return Index==INDEX_NONE ? INDEX_NONE : Index+1;
+    if (Next) return Room->NextFloorIndex();
     if (Room->bHard && !Stock->CanPlay(*Room->Campaign,Index,false))
-    {
-        Index=0;
-        while (Stock->CanPlay(*Room->Campaign,Index+1,false)) ++Index;
-    }
+        Index=Stock->LastPlayableNormal(*Room->Campaign);
     return Index;
 }
 
@@ -672,11 +749,10 @@ bool APBBox::Depart(int32 Index,bool Hard,bool KeepEquipment)
     DestinationIndex=Index;
     bDestinationHard=Hard;
     bKeepEquipment=KeepEquipment;
-    const FString Path=UPBBoards::Official(Room->Campaign->Floors[Index].FloorId,Hard);
-    Incoming=Async(EAsyncExecution::ThreadPool,[Path]()
+    Incoming=Async(EAsyncExecution::ThreadPool,[Floor=Room->Campaign->Floors[Index],Hard]()
     {
         FPBBoard Board;
-        if (!Board.Read(Path)) return FPBBoard{};
+        if (!UPBBoards::ReadFloor(Floor,Hard,Board)) return FPBBoard{};
         return Board;
     });
     State=EPBPhase::RideOut;
@@ -741,6 +817,7 @@ void APBBox::Step(double Dt)
             State=EPBPhase::Free;
             Room->StartTile->SetActorLocation(Pos*100.);
             Room->StartTile->ClearRewards();
+            TakePickup(Room->StartTile);
         }
         return;
     }
@@ -782,13 +859,29 @@ void APBBox::Step(double Dt)
     if (Finished == EPBPhase::Cross)
     {
         Velocity = ExitVelocity;
-        if (Under()) Under()->Surface->OnEntered(this,Dir.GetSafeNormal2D());
+        if (auto* Tile=Under())
+        {
+            if (Room->CanEnter(Tile)) TakePickup(Tile);
+            Tile->Surface->OnEntered(this,Dir.GetSafeNormal2D());
+        }
     }
 }
 
 void APBBox::Restart()
 {
     if (!bReady || State == EPBPhase::RideOut || State == EPBPhase::Complete) return;
+    if (Publication==EPBPublishPhase::Recording) Run=FPBSolution();
+    ResetAttempt();
+}
+
+void APBBox::ResetAttempt()
+{
+    if (Publication!=EPBPublishPhase::None)
+    {
+        RunFrame=Cursor=LastAction=0;
+        Time=Remainder=0.;
+        bNewStage=true;
+    }
     Stock->RestoreEntry();
     Room->ResetCircuit();
     LastFeedback.Reset();
@@ -987,8 +1080,6 @@ void APBBox::ReadInput()
                     const int32 Id=Stock->OnFace(F);
                     if (Id!=INDEX_NONE && Stock->Items()[Id].Spec()->IsA<UPBThruster>()) Fire(Id);
                 }
-        static const FKey Keys[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
-        for (int32 I=0;I<6;++I) if (PC->WasInputKeyJustPressed(Keys[I])) Fire(I);
         static const FKey Directions[]={EKeys::W,EKeys::A,EKeys::S,EKeys::D};
         for (int32 I=0;I<4;++I)
             if (PC->WasInputKeyJustPressed(Directions[I])) FireDirection(static_cast<EPBScreenSide>(I));
