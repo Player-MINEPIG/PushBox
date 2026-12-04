@@ -22,31 +22,32 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Check release version
-        shell: powershell
+        shell: cmd
         run: |
-          $ini = Get-Content Demo/PushBox/Config/DefaultGame.ini -Raw
-          if ($ini -notmatch '(?m)^ProjectVersion=(\d+\.\d+\.\d+)\r?$') { throw 'Expected ProjectVersion=x.y.z' }
-          $tag = "v$($Matches[1])"
-          if (git tag --list $tag) { throw "Tag already exists: $tag" }
-          "TAG=$tag" >> $env:GITHUB_ENV
-          "OUT=$env:RUNNER_TEMP\PushBox-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_ENV
+          set "TAG="
+          for /f "tokens=2 delims==" %%V in ('findstr /r /x "ProjectVersion=[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*" Demo\PushBox\Config\DefaultGame.ini') do set "TAG=v%%V"
+          if not defined TAG exit /b 1
+          git show-ref --verify --quiet "refs/tags/%TAG%" && exit /b 1
+          >>"%GITHUB_ENV%" echo TAG=%TAG%
+          >>"%GITHUB_ENV%" echo OUT=%RUNNER_TEMP%\PushBox-%GITHUB_RUN_ID%-%GITHUB_RUN_ATTEMPT%
+          exit /b 0
       - name: Build and cook Win64 Shipping
         shell: cmd
         run: |
           call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%GITHUB_WORKSPACE%\Demo\PushBox\PushBox.uproject" -noP4 -unattended -utf8output -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -prereqs -nodebuginfo -package -archive -archivedirectory="%OUT%"
           exit /b %ERRORLEVEL%
       - name: Verify and publish Windows ZIP
-        shell: powershell
+        shell: cmd
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $game = "$env:OUT\Windows"
-          foreach ($file in 'PushBox.exe','PushBox\Binaries\Win64\PushBox-Win64-Shipping.exe','PushBox\Content\Paks\*.pak') {
-            if (!(Test-Path "$game\$file")) { throw "Missing $file" }
-          }
-          Copy-Item LICENSE $game
-          $zip = "$env:OUT\PushBox-$env:TAG-Win64.zip"
-          tar.exe -a -cf $zip -C $game .
-          if ($LASTEXITCODE) { throw 'Archive failed' }
-          gh release create $env:TAG $zip --repo $env:GITHUB_REPOSITORY --target $env:COMMIT --title "PushBox $env:TAG" --notes "Windows x64 - Extract the entire ZIP and run PushBox.exe."
-          if ($LASTEXITCODE) { throw 'Release failed' }
+          set "GAME=%OUT%\Windows"
+          if not exist "%GAME%\PushBox.exe" exit /b 1
+          if not exist "%GAME%\PushBox\Binaries\Win64\PushBox-Win64-Shipping.exe" exit /b 1
+          if not exist "%GAME%\PushBox\Content\Paks\*.pak" exit /b 1
+          copy LICENSE "%GAME%\" || exit /b 1
+          set "ZIP=%OUT%\PushBox-%TAG%-Win64.zip"
+          tar.exe -a -cf "%ZIP%" -C "%GAME%" . || exit /b 1
+          set "PATH=%PATH%;%LOCALAPPDATA%\Programs\GitHub CLI\bin"
+          gh release create "%TAG%" "%ZIP%" --repo "%GITHUB_REPOSITORY%" --target "%COMMIT%" --title "PushBox %TAG%" --notes "Windows x64 - Extract the entire ZIP and run PushBox.exe."
+          exit /b %ERRORLEVEL%
