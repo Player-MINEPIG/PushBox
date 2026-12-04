@@ -54,6 +54,15 @@ def boards(rows):
 
 
 def export(rows,check=False):
+    # bake_course also runs this file via runpy inside Unreal.
+    import runpy
+    guide = runpy.run_path(str(ROOT/"course_guides.py"))["guide"]
+    pages = {floor_id(row["n"])+("_Hard" if hard else ""):guide(row,hard)
+             for row in rows for hard in (False,True)}
+    book = ROOT/"Guides.json"
+    if not check:
+        book.write_text(json.dumps(pages,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
+    assert json.loads(book.read_text(encoding="utf8"))==pages, "Regenerate Guides.json"
     output = ROOT/"Boards"
     output.mkdir(exist_ok=True)
     expected = dict(boards(rows))

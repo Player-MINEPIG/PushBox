@@ -104,6 +104,19 @@ private:
     void Arrow(FVector2D Start,FVector2D End,FLinearColor Color);
     void Dock(const APBBox& Box,int32 Side);
     void Menu(const APBBox& Box);
+    struct FGuidePage
+    {
+        FString Stop;
+        TArray<FString> Faces, Steps;
+        int32 First=1;
+        bool bContinued=false;
+    };
+    TArray<FGuidePage> GuidePages;
+    TWeakObjectPtr<const APBRoom> GuideRoom;
+    FString GuideId;
+    int32 GuideIndex=0;
+    void OpenGuide(const APBBox& Box);
+    void ChangeGuidePage(int32 Delta);
     void Guide(const APBBox& Box);
     void OpenDirectory(const APBBox& Box,bool Opposite=false);
     void FloorDirectory();

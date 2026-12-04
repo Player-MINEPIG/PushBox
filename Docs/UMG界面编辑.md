@@ -26,6 +26,14 @@
 
 地图固定上北下南、左西右东。飞行罗盘会随镜头转动。默认视角左上为北，右上为东。世界坐标 −Y 是北，+X 是东。修改攻略时也使用这套方位。
 
+## 分页攻略
+
+按 Esc 打开暂停菜单，点击攻略。左图按世界方位标出本阶段需要安装的组件、数字键和翻滚箭头。图示固定在本次装配时的朝向，翻滚或回转后无需照图复原。右侧列出按键和落点，时间按 0.5× 速率换算，从上一次按键开始计时。用按钮或滚轮翻页，同一关重新打开时保留页码。自制关卡继续分页显示作者填写的文字。
+
+战役攻略由 `Design/course_guides.py` 读取 `Course.json` 的普通和困难回放生成。平面关根据移动、翻滚和转座推算各次装配，立体关的观察提示在 `AIR` 中按触发顺序维护。在工程目录执行 `python Design/export_boards.py` 同步棋盘与 `Design/Guides.json`，再执行 `python Design/check_course.py` 核对。不要直接修改生成文件。六面顺序为东、南、西、北、顶、底，空字符串表示无需安装，数字后可附翻滚方向。
+
+`PBGuide.cpp` 控制两栏、翻页和每页行数。每次改装另起一页，续页重复本阶段装配图，连按动作尽量放在一起。用 Game 地图参数 `?PBIndex=12` 检查普通 13 的多次改装与续页，用 `?PBIndex=28?PBHard=1` 检查困难 29 的空中操作。运行 `PushBox.Game.Guide`，加 `-CampaignPreview` 可逐页截图。
+
 ## 更换背景
 
 在 Designer 里选外层 Slot_ 面板。展开 Appearance → Brush → Image，选择贴图或材质域为 User Interface 的材质。要保留图片边角，可把 Draw As 设为 Box 并设置 Margin。清空 Image 即可恢复原来的斜切渐变面板。Frame 下的 Angled 控制斜边，还可调整 Edge、Face、Recess 和高亮。方向栏和图鉴分类的边框颜色会随游戏状态变化。

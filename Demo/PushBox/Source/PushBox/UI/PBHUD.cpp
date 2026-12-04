@@ -357,39 +357,6 @@ void APBHUD::Menu(const APBBox& Box)
     Control(TEXT("Slot_Quit"),EAction::Quit);
 }
 
-void APBHUD::Guide(const APBBox& Box)
-{
-    const auto& Room=*Box.Floor();
-    FString Hint=Room.Hint.ToString();
-    if (IsIntro(Box))
-        Hint=TEXT("点击「改装组件」，选西面。\n滚轮选中推进器，按回车，再点「完成改装」。\n向西喷气会向东移动一格。按数字 1 启动，\n等冷却结束再按一次，进入金色电梯。\n点击地块查看说明，右上角图鉴可切换分类。\n滚轮翻页，按 Esc 返回。");
-    TArray<FString> Lines;
-    Hint.ParseIntoArrayLines(Lines,true);
-    TArray<FString> Rows;
-    for (const FString& LineText:Lines)
-        for (int32 Offset=0;Offset<LineText.Len();Offset+=24)
-            Rows.Add(LineText.Mid(Offset,24));
-    const float H=144+Rows.Num()*28;
-    const float X=Width/2-250,Y=(Height-H)/2;
-    Rect(0,0,Width,Height,FLinearColor(0,0,0,.6));
-    Panel(X,Y,500,H,Edge);
-    FVector2D P,S;
-    if (ActivePage->Place(TEXT("Slot_Heading"),P,S))
-    {
-        // Follow the top of the variable-height guide while retaining the Designer offset.
-        ActivePage->GetWidgetFromName(TEXT("Slot_Heading"))->SetRenderTranslation({0,108-H*.5});
-        if (auto* Heading=Cast<UTextBlock>(ActivePage->GetWidgetFromName(TEXT("Text_Heading"))))
-        {
-            const FString Caption=TEXT("本层攻略 · ")+Room.Title.ToString();
-            if (Heading->GetText().ToString()!=Caption) Heading->SetText(FText::FromString(Caption));
-        }
-    }
-    for (int32 I=0;I<Rows.Num();++I)
-        Label(Rows[I],X+250,Y+77+28*I,1,FLinearColor::White,true);
-    Button(X+56,Y+H-54,182,34,TEXT("返回菜单"),EAction::Menu);
-    Button(X+262,Y+H-54,182,34,TEXT("继续游戏"),EAction::Resume);
-}
-
 void APBHUD::OpenDirectory(const APBBox& Box,bool Opposite)
 {
     const auto* Room=Box.Floor();
@@ -559,6 +526,7 @@ void APBHUD::Layout(APBBox* Box)
 
 void APBHUD::Scroll(int32 Direction)
 {
+    if (Overlay==EOverlay::Guide) ChangeGuidePage(Direction);
     if (Overlay==EOverlay::Editor) Boards()->Zoom=FMath::Clamp(Boards()->Zoom-Direction*4,12,72);
     if (IsRefitting() && !Station.bMap) CycleRefit(Direction);
     if (Overlay==EOverlay::Archive && !bClosing) Page(Direction);
@@ -669,7 +637,7 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
             break;
         }
         case EAction::Menu: Overlay=EOverlay::Menu; break;
-        case EAction::Guide: Overlay=EOverlay::Guide; break;
+        case EAction::Guide: OpenGuide(Box); break;
         case EAction::Resume: Overlay=EOverlay::None; break;
         case EAction::Refit: OpenRefit(); break;
         case EAction::Rate: Boards()->CycleRate(); break;
@@ -684,7 +652,10 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
         case EAction::CycleItem: CycleRefit(B.Value); break;
         case EAction::ExitRefit: Back(); break;
         case EAction::Group: ArchiveGroup(B.Value); break;
-        case EAction::Page: Page(B.Value); break;
+        case EAction::Page:
+            if (Overlay==EOverlay::Guide) ChangeGuidePage(B.Value);
+            else Page(B.Value);
+            break;
         }
         if (Overlay==EOverlay::Floors) Buttons.Reset();
         return true;
