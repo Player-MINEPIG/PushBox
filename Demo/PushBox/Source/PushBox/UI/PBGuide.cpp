@@ -107,20 +107,19 @@ void APBHUD::Guide(const APBBox& Box)
             const int32 Key=FCString::Atoi(*Part)-1;
             const auto& Items=Box.Inventory()->Items();
             const auto* Spec=Items.IsValidIndex(Key) ? Items[Key].Spec() : nullptr;
-            if (Spec) Sprite(Spec->Sprite,A-66,B-8,32);
-            Label(Part.Left(1),A-18,B+8,1.18,Gold,true);
+            if (Spec) Sprite(Spec->Sprite,A-54,B-10,36);
             const FString Name=Spec ? Spec->Label.ToString() : FString();
-            const FString Arrow=Part.Len()>1 ? FString(TEXT("朝"))+Part.Mid(1) : FString();
-            Label(Name,A+29,B+(Arrow.IsEmpty()?8:0),.94,FLinearColor::White,true);
-            Label(Arrow,A+29,B+22,.88,Gold,true);
+            const FString Arrow=Part.Len()>1 ? FString(TEXT("箭头朝"))+Part.Mid(1) : FString();
+            Label(Name,A+22,B+(Arrow.IsEmpty()?8:0),.94,FLinearColor::White,true);
+            Label(Arrow,A+22,B+22,.88,Gold,true);
         }
         Label(TEXT("方块"),X+258,Y+248,1.18,FLinearColor::White,true);
         Label(TEXT("按罗盘装配"),X+258,Y+278,.88,Muted,true);
-        Label(TEXT("空位无需安装   ·   用 Q / E 调整翻滚箭头"),X+258,Y+508,.88,Muted,true);
+        Label(TEXT("空位无需安装   ·   翻滚箭头按图调整"),X+258,Y+508,.88,Muted,true);
     }
     const float Left=X+(Diagram ? 549 : 265);
     Label(Diagram ? TEXT("操作步骤") : TEXT("关卡提示"),Left,Y+102,1.15,Cyan,false,true);
-    if (Diagram) Label(TEXT("数字为按键   ·   时间按 0.5× 速率计算"),X+893,Y+102,.88,Gold,true);
+    if (Diagram) Label(TEXT("时间间隔按 0.5× 速率计算"),X+893,Y+102,.88,Gold,true);
     for (int32 I=0;I<Sheet.Steps.Num();++I)
     {
         const float Row=Y+154+I*48;
@@ -129,9 +128,9 @@ void APBHUD::Guide(const APBBox& Box)
     }
     if (Diagram)
     {
-        Label(TEXT("未标时间时等停稳再按。连续推进时，每走一格按一次。"),Left,Y+478,.85,Muted,false,true);
+        Label(TEXT("推进方向与喷口相反。未标时间时，停稳后再行动。"),Left,Y+478,.85,Muted,false,true);
         const auto* Next=GuidePages.IsValidIndex(GuideIndex+1) ? &GuidePages[GuideIndex+1] : nullptr;
-        Label(Next ? (Next->bContinued ? TEXT("下一页继续操作，无需改装") : TEXT("到达装配位置后，按下一页改装")) : TEXT(""),
+        Label(Next ? (Next->bContinued ? TEXT("下一页继续操作，无需改装") : TEXT("到达装配位置后，按下一页改装")) : TEXT("连续推进时逐格操作，计时从上一次动作开始。"),
               Left,Y+508,.87,Cyan,false,true);
     }
     Rect(X+28,Y+534,1064,1,Edge);
