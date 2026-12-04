@@ -32,11 +32,21 @@ inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<
         Test.TestTrue(TEXT("Without side thrust gravity returns to launch"),Box.Settled() && Box.TileHere()==Box.Floor()->StartTile);
         Box.Restart(); Tick(125);
     }
+    if (FloorName==TEXT("28_Vertical") && Box.Floor()->bHard)
+    {
+        Fit(2,TEXT("西"));
+        Box.Fire(2); Tick(170);
+        Test.TestTrue(TEXT("Start is off the magnetic lane"),Box.TileHere()==Box.Floor()->StartTile);
+        Box.Restart(); Tick(125);
+    }
     if (FloorName==TEXT("29_Vertical") && Box.Floor()->bHard)
     {
+        Fit(0,TEXT("下"));
         Fit(1,TEXT("东"));
         Box.Fire(1); Tick(200);
         Test.TestTrue(TEXT("Ground pull catches the low decoy"),Box.TileHere()==Box.Floor()->At({2,0},0));
+        Box.Fire(0); Tick(84); Box.Fire(1); Tick(180);
+        Test.TestTrue(TEXT("Adjacent upper anchor cannot rescue the low route"),Box.TileHere()==Box.Floor()->At({2,0},0));
         Box.Restart(); Tick(125);
     }
     if (FloorName==TEXT("30_Vertical"))

@@ -21,7 +21,7 @@
       "exit": false
     },
     {
-      "x": 4,
+      "x": 3,
       "y": 0,
       "z": 1,
       "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
@@ -29,7 +29,7 @@
       "exit": false
     },
     {
-      "x": 4,
+      "x": 3,
       "y": 1,
       "z": 1,
       "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
@@ -37,7 +37,7 @@
       "exit": false
     },
     {
-      "x": 4,
+      "x": 3,
       "y": 2,
       "z": 0,
       "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
