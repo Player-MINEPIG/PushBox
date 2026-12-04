@@ -77,7 +77,20 @@ namespace
             if (!PBFlightReplay::Fly(Test,Box,Plans[Stage]->AsObject()->GetObjectField(TEXT("hard"))->GetArrayField(TEXT("actions")))) return;
             Test.TestTrue(TEXT("Hard completion recorded separately"),Box.Inventory()->Cleared(Box.Floor()->FloorId,true) &&
                 !Box.Inventory()->Cleared(Box.Floor()->FloorId,false));
+            Test.TestTrue(TEXT("Completion waits for choice"),Box.Phase()==EPBPhase::Complete);
+            if (Stage==0)
+            {
+                auto* Progress=Box.GetGameInstance()->GetSubsystem<UPBInventory>();
+                Progress->ToggleAll();
+                Test.TestFalse(TEXT("Locked successor rejects input"),Box.Depart(1,true,true));
+                Progress->ToggleAll();
+            }
             Test.TestEqual(TEXT("Hard campaign ends at final pair"),!Box.Floor()->HasNextFloor(),Stage==Plans.Num()-1);
+            if (Stage+1<Plans.Num())
+            {
+                Test.TestTrue(TEXT("Choose next hard"),Box.Depart(Box.Destination(true),true,true));
+                Tick(120);
+            }
         }
         FAutomationTestBase& Test;
         TArray<TSharedPtr<FJsonValue>> Plans;

@@ -62,7 +62,7 @@ UPBGyro::UPBGyro()
 {
     Label = FText::FromString(TEXT("回转盘"));
     Feature = TEXT("Steering");
-    Description = FText::FromString(TEXT("盘面贴住 @ 转座，停稳后转九十度，东转南。\n每次进格只能转一次。部分检修关整层封印回转盘。"));
+    Description = FText::FromString(TEXT("盘面贴住螺旋转座，停稳后沿箭头转九十度。\n每次进格只能转一次。部分检修关整层封印回转盘。"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Disk(TEXT("/Game/PushBox/Orbital/SM_ContactGyro"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Seat(TEXT("/Game/PushBox/Orbital/SM_GyroSeat"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Pad(TEXT("/Game/PushBox/Orbital/SM_GyroPlate"));

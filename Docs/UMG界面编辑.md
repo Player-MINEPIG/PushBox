@@ -40,3 +40,8 @@
 - Text_Level 运行时显示实际关卡名。罗盘、方向栏和地图的示例文字会被实时内容替代。调整这些区域的位置和底图时选外层 Slot_。方向栏内部图标按原始 146 × 54 尺寸居中。
 - 每页折叠的 BodyStyle 提供动态文字的基础字体和字号。类默认值中的 Panel Fill 控制动态面板底色。
 - 地图格子、投影连线、装备选择、列表行、部分条件按钮与弹窗由 C++ 按游戏数据组织。动态内容使用复用的 UMG Image 和 TextBlock。输入弹窗使用 UMG Editable Text Box，请保留 Entry 名称。Designer 只显示静态部分，完整效果请在游戏中查看。
+
+
+## 通关弹窗
+
+弹窗沿用 WBP_Flight 的动态面板和文字样式。按钮位置和文案在 APBHUD::Flight，灰色选项不注册点击区域。用 Game 地图运行 PushBox.Game.Intro 可复验普通通关和下一关。PushBox.Game.Finish 检查坠落出屏、跨难度乘梯、锁定按钮和返回普通关。加上 -CampaignPreview 可保存运行截图。

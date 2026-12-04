@@ -35,6 +35,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Surface", meta=(ClampMin="0")) float PassageSpeed = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Surface", meta=(ClampMin="0")) float ReleaseSpeed = 1.f;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Appearance", meta=(ClampMin="0", ClampMax="5")) int32 Ribs = 0;
+    double TurnSign() const { return Trait==EPBDeckTrait::Reverse ? -1. : 1.; }
     UFUNCTION(BlueprintImplementableEvent, Category="Surface") void OnEntered(APBBox* Box, FVector EntryDirection) const;
 };
 
@@ -59,7 +60,7 @@ public:
 private:
     bool bLiftLocked=false;
     UPROPERTY() TObjectPtr<class UTextRenderComponent> Mark;
-    UPROPERTY() TObjectPtr<class UTextRenderComponent> SocketMark;
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Spiral;
     void Style();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Chassis;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Deck;

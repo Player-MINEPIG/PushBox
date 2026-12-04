@@ -33,7 +33,7 @@ namespace
                 auto* Box=PC ? Cast<APBBox>(PC->GetPawn()) : nullptr;
                 auto* HUD=PC ? Cast<APBHUD>(PC->GetHUD()) : nullptr;
                 if (!Box || !HUD || !Box->Floor()) continue;
-                if (Step==16) return Box->Floor()->FloorId==TEXT("02_Reorient");
+                if (Step==17) return Box->Floor()->FloorId==TEXT("02_Reorient");
                 TArray<UUserWidget*> Pages;
                 UWidgetBlueprintLibrary::GetAllWidgetsOfClass(HUD,Pages,UPBScreen::StaticClass(),true);
                 auto Shows=[&](const TCHAR* Part)
@@ -122,6 +122,11 @@ namespace
                 case 14:
                     if (!Shows(TEXT("按 A 或点击"))) return false;
                     PBWidgetTest::Click(*HUD,*Box,TEXT("Slot_DockA"));
+                    break;
+                case 16:
+                    if (!Shows(TEXT("前往下一关"))) return false;
+                    HUD->Click({W*.5+119*S,H*.5+96*S},*Box);
+                    Test.TestTrue(TEXT("Next starts lift"),Box->Phase()==EPBPhase::RideOut);
                     break;
                 case 15:
                     if (!Shows(TEXT("还差一格")) || !Shows(TEXT("按 A 或点击"))) return false;
