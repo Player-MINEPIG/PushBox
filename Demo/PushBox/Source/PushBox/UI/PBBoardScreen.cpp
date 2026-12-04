@@ -412,6 +412,12 @@ void APBHUD::BoardScreen()
         const FBoardProjection Projection(S.SideView,BoardYaw,BoardPitch);
         const auto HitCell=Projection.Pick((FVector2D(MX,MY)/Scale-O)/Z);
         const FVector2D A=Projection.Col*(Z*.47),D=Projection.Row*(Z*.47);
+        auto Outline=[&](FVector2D P,FLinearColor Color,float Weight)
+        {
+            Line(P-A-D,P+A-D,Color,Weight); Line(P+A-D,P+A+D,Color,Weight);
+            Line(P+A+D,P-A+D,Color,Weight); Line(P-A+D,P-A-D,Color,Weight);
+        };
+        TOptional<FVector2D> HoverCenter;
         auto DrawCell=[&](int32 I,int32 J,int32 L,const FPBCell* C)
         {
             const FVector2D P=O+(Projection.Row*I+Projection.Col*J-FVector2D(0,(L-S.Layer)*Projection.Rise))*Z;
@@ -424,11 +430,6 @@ void APBHUD::BoardScreen()
             if (!Active) { Tint*=.48f; Tint.A=1.; }
             if (S.SideView)
             {
-                auto Outline=[&](FLinearColor Color,float Weight)
-                {
-                    Line(P-A-D,P+A-D,Color,Weight); Line(P+A-D,P+A+D,Color,Weight);
-                    Line(P+A+D,P-A+D,Color,Weight); Line(P-A+D,P-A-D,Color,Weight);
-                };
                 if (C)
                 {
                     const FVector2D Down(0,Z*Projection.Rise*(L>0 ? .375 : .085));
@@ -436,14 +437,10 @@ void APBHUD::BoardScreen()
                     ActivePage->Face(P+(A.Y>0 ? A : -A)+Down,D,Down,Tint*.65f);
                     ActivePage->Face(P,A,D,Tint);
                 }
-                Outline(Active && C ? Aqua : FLinearColor(.045,.12,.16),Active && C ? 1.6f : 1.15f);
+                Outline(P,Active && C ? Aqua : FLinearColor(.045,.12,.16),Active && C ? 1.6f : 1.15f);
             }
             else Rect(P.X-A.X,P.Y+D.Y,A.X*2,-D.Y*2,Tint);
-            if (Active && Hover && FIntPoint(I,J)==HitCell)
-            {
-                Line(P-A-D,P+A-D,Aqua,2); Line(P+A-D,P+A+D,Aqua,2);
-                Line(P+A+D,P-A+D,Aqua,2); Line(P-A+D,P-A-D,Aqua,2);
-            }
+            if (Active && Hover && FIntPoint(I,J)==HitCell) HoverCenter=P;
             if (!C) return;
             FString Name=C->Start ? TEXT("起") : C->Exit ? TEXT("终") : Surface ? Surface->Label.ToString().Left(2) : TEXT("?");
             if (C->Surface==Deck) Name.Reset();
@@ -457,12 +454,15 @@ void APBHUD::BoardScreen()
         const double Det=Projection.Row.X*Projection.Col.Y-Projection.Row.Y*Projection.Col.X;
         const int32 Rows=FMath::CeilToInt((HalfWidth*FMath::Abs(Projection.Col.Y)+HalfHeight*FMath::Abs(Projection.Col.X))/Det);
         const int32 Cols=FMath::CeilToInt((HalfWidth*FMath::Abs(Projection.Row.Y)+HalfHeight*FMath::Abs(Projection.Row.X))/Det);
-        for (int32 I=Rows;I>=-Rows;--I)
-            for (int32 J=-Cols;J<=Cols;++J)
-                DrawCell(I,J,S.Layer,S.SideView ? nullptr : B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
+        // Other floors provide context behind the editable plane, including its empty cells.
+        TArray<FIntVector> Cells;
+        int32 NextCell=0;
+        auto DrawTile=[&](FIntVector Cell)
+        {
+            DrawCell(Cell.X-S.Center.X,Cell.Y-S.Center.Y,Cell.Z,B.Tiles.Find(Cell));
+        };
         if (S.SideView)
         {
-            TArray<FIntVector> Cells;
             B.Tiles.GetKeys(Cells);
             Cells.Sort([&](FIntVector Left,FIntVector Right)
             {
@@ -470,9 +470,14 @@ void APBHUD::BoardScreen()
                 if (Left.Z!=Right.Z) return Left.Z<Right.Z;
                 return (Left.X-Right.X)*Projection.Row.Y+(Left.Y-Right.Y)*Projection.Col.Y<0;
             });
-            for (const auto& Cell:Cells)
-                DrawCell(Cell.X-S.Center.X,Cell.Y-S.Center.Y,Cell.Z,B.Tiles.Find(Cell));
+            while (NextCell<Cells.Num() && Cells[NextCell].Z!=S.Layer)
+                DrawTile(Cells[NextCell++]);
         }
+        for (int32 I=Rows;I>=-Rows;--I)
+            for (int32 J=-Cols;J<=Cols;++J)
+                DrawCell(I,J,S.Layer,S.SideView ? nullptr : B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
+        while (NextCell<Cells.Num()) DrawTile(Cells[NextCell++]);
+        if (HoverCenter.IsSet()) Outline(HoverCenter.GetValue(),Aqua,2);
         Label(S.SideView ? TEXT("中键拖动旋转    V 俯视    PgUp / PgDn 换层    仅编辑当前层    右键擦除    滚轮缩放    方向键平移")
             : TEXT("PgUp / PgDn 换层    V 切视角    仅编辑当前层    右键擦除    滚轮缩放    方向键平移"),Mid,Height-43,.87,Grey,true);
     }

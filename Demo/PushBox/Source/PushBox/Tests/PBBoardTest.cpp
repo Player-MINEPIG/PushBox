@@ -62,6 +62,15 @@ namespace
                     Click(Width/2+25,98);
                     Click(Width/2+145,98);
                     Test.TestTrue(TEXT("Layer and oblique controls"),S->Layer==1 && S->SideView);
+                    Step=99;
+                    Next=Now+.45;
+                    return false;
+                case 99:
+                    FScreenshotRequest::RequestScreenshot(TEXT("BoardGridAboveLowerFloor"),true,false);
+                    Step=100;
+                    Next=Now+.35;
+                    return false;
+                case 100:
                     H->PaintCell({2,0},false,true);
                     Test.TestFalse(TEXT("Cannot roof the exit"),S->Draft.Tiles.Contains({2,0,1}));
                     H->PaintCell({1,0},false,true);
