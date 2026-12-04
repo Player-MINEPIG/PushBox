@@ -27,3 +27,9 @@
 | 自动化测试 | [Tests](Demo/PushBox/Source/PushBox/Tests/) |
 | 引擎和打包配置 | [Config](Demo/PushBox/Config/) |
 | 美术和音频源文件 | [Art](Art/PushBox/) |
+
+## 版权与许可
+
+Copyright © 2026 Zhu Bohan. All Rights Reserved.
+
+欢迎个人学习、研究和本地修改，也欢迎制作实况、攻略和评测并获得平台收益。未经作者授权，禁止再发行、上架或商用本项目及其修改版本。完整条款见 [LICENSE](LICENSE)。
