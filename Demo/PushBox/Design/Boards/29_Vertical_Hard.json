@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "title": "29  空中接驳",
+  "hint": "两次向东磁引，第一次要升高，第二次要下落。先跳起吸到一层，用朝南的跨隙足取灯。在灯上直接磁引会吸到同层近锚。先向南推入空处，等箱底低于一层再吸零层远锚，最后向南入站。",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}

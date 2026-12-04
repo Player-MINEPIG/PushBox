@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "title": "26  离地点火",
+  "hint": "一只喷口朝下，另一只朝西。先起跳，等箱底高过台沿，再向东推进。",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}

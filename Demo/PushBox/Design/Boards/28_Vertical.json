@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "title": "28  落差换道",
+  "hint": "二层墙顶就是信标。先用底喷跳起，贴住东墙向上翻。底喷转到西面，趁高向东落在墙顶。另一只喷口预装北面，最后向南落到电梯。",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}

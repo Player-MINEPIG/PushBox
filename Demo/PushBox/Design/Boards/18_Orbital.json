@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "title": "18  原路跨回",
+  "hint": "先越过同一断口取灯，在远岸反装跨隙足，再跳回近岸。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Workshop.Workshop",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    }
+  ]
+}

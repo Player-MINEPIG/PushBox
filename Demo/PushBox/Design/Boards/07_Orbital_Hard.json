@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "title": "07  转座试车",
+  "hint": "先从电梯倒推。必须向西回到中央转座，才能再转向南。第一次从西侧进入就向北转，沿三个反向转座取灯。回来时同一转座又能用一次。",
+  "sealGyro": false,
+  "tiles": [
+    {
+      "x": 2,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": true,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "surface": "/Game/PushBox/Surfaces/Reverse.Reverse",
+      "start": false,
+      "exit": false,
+      "socket": false,
+      "roll": false
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "title": "27  墙是支点",
+  "hint": "用南面的喷口向北靠墙。滚筒装在东侧，箭头朝上。另一只喷口装在底面，翻后会转到西侧，趁还在空中向东推进。",
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 0,
+      "y": -1,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 1,
+      "y": -1,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    }
+  ]
+}
