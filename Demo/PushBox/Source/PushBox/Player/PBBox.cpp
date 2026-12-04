@@ -135,6 +135,15 @@ void APBBox::EnterFloor()
     const bool Local=Room->bIndependent;
     LastFeedback.Reset();
     Stock->Arrive(*Room);
+    if (Room->bLayered)
+    {
+        const FIntPoint Start=APBRoom::Grid(Room->StartTile->GetActorLocation());
+        const bool Foreground=Room->At(Start+FIntPoint(-1,0),Room->StartHeight+1) ||
+            Room->At(Start+FIntPoint(-1,0),Room->StartHeight+2) ||
+            Room->At(Start+FIntPoint(0,1),Room->StartHeight+1) ||
+            Room->At(Start+FIntPoint(0,1),Room->StartHeight+2);
+        Yaw=TargetYaw=Foreground ? 137. : -43.;
+    }
     const auto& Chapter=*Room->Campaign->Floors.FindByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;});
     if (!Local) Room->StartTile->ShowRewards(Chapter.ArrivalGrants);
     Room->ExitTile->ShowRewards(Chapter.ExitGrants);
@@ -789,9 +798,34 @@ void APBBox::SyncVisuals(float Dt)
     int32 Width=1280,Height=720;
     if (auto* PC=Cast<APlayerController>(Controller)) PC->GetViewportSize(Width,Height);
     const double Aspect = Height>0 && Width>0 ? double(Width)/Height : 1.78;
-    const double Distance = FMath::Max(690.,Room->BoardSpan*FMath::Max(2.05,Aspect*1.12));
+    double Distance = FMath::Max(690.,Room->BoardSpan*FMath::Max(2.05,Aspect*1.12));
     const FRotator View(-40.,Yaw,0.);
-    const FVector Target = Room->BoardCenter+FVector(0,0,24);
+    FVector Target = Room->BoardCenter+FVector(0,0,24);
+    if (Room->bLayered)
+    {
+        // Fit the visible deck corners in perspective, reserving room for the HUD.
+        // Use the indexed cells so the moving lift cannot drag the camera with it.
+        const double SY=FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView*.5))/Camera->AspectRatio;
+        const FVector2D Limit(SY*Aspect*.78,SY*.74);
+        FVector2D Plus(-BIG_NUMBER,-BIG_NUMBER),Minus=Plus;
+        for (const auto& Pair:Room->MapTiles())
+        {
+            const FVector BaseCell=FVector(Pair.Key)*Room->CellSize-Target;
+            for (int I=0;I<8;++I)
+            {
+                const double Top=Pair.Value==Room->StartTile ? 240. : 105.;
+                const FVector V=View.UnrotateVector(BaseCell+FVector(I&1 ? 50 : -50,I&2 ? 50 : -50,
+                    I&4 ? Top : (Pair.Key.Z ? -100. : -26.)));
+                Plus.X=FMath::Max(Plus.X,V.Y-Limit.X*V.X);
+                Minus.X=FMath::Max(Minus.X,-V.Y-Limit.X*V.X);
+                Plus.Y=FMath::Max(Plus.Y,V.Z-Limit.Y*V.X);
+                Minus.Y=FMath::Max(Minus.Y,-V.Z-Limit.Y*V.X);
+            }
+        }
+        const FVector2D Shift=(Plus-Minus)*.5;
+        Target+=View.RotateVector(FVector(0,Shift.X,Shift.Y));
+        Distance=FMath::Max(690.,FMath::Max((Plus.X+Minus.X)/Limit.X,(Plus.Y+Minus.Y)/Limit.Y)*.5);
+    }
     Camera->SetWorldLocationAndRotation(Target-View.Vector()*Distance,View);
 
     FVector Base=Pos*100.;

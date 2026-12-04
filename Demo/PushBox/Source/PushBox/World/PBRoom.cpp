@@ -277,8 +277,48 @@ bool APBRoom::IndexTiles()
             Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Wall->SetRelativeLocation(FVector(0,0,-58));
             Wall->SetRelativeScale3D(FVector(.98,.98,.84));
-            PBModel::Paint(Wall,FLinearColor(.085,.19,.29));
+            PBModel::Paint(Wall,FLinearColor(.016,.042,.078));
             Wall->RegisterComponent();
+            auto Trim=[&](FLinearColor Color)
+            {
+                auto* Parts=NewObject<UInstancedStaticMeshComponent>(Tile);
+                Parts->SetupAttachment(Tile->GetRootComponent());
+                Parts->SetStaticMesh(Wall->GetStaticMesh());
+                Parts->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                PBModel::Paint(Parts,Color);
+                Parts->RegisterComponent();
+                return Parts;
+            };
+            auto* Frame=Trim(FLinearColor(.064,.14,.22));
+            auto* Light=Trim(FLinearColor(.035,.68,.8));
+            // Read the landing height from either camera orbit without covering the deck glyph.
+            for (int Side=0;Side<4;++Side)
+            {
+                const FRotator Facing(0.,Side*90.,0.);
+                auto Bar=[&](UInstancedStaticMeshComponent* Parts,FVector Offset,FVector Size)
+                {
+                    Parts->AddInstance(FTransform(Facing,Facing.RotateVector(Offset),Size/100.));
+                };
+                Bar(Frame,{49,0,-30},{1,94,5});
+                Bar(Frame,{49,0,-92},{1,94,6});
+                for (double Y:{-41.,41.})
+                {
+                    Bar(Frame,{49,Y,-61},{1,7,60});
+                    Bar(Light,{49.6,Y,-61},{.4,1.5,24});
+                }
+                Bar(Light,{49.6,0,-92},{.4,20,1.5});
+                auto* Number=NewObject<UTextRenderComponent>(Tile);
+                Number->SetupAttachment(Tile->GetRootComponent());
+                Number->SetRelativeLocation(Facing.Vector()*49.2+FVector(0,0,-59));
+                Number->SetRelativeRotation(Facing);
+                Number->SetHorizontalAlignment(EHTA_Center);
+                Number->SetVerticalAlignment(EVRTA_TextCenter);
+                Number->SetWorldSize(38);
+                Number->SetText(FText::AsNumber(Cell.Z));
+                Number->SetTextRenderColor(FColor(126,225,240));
+                Number->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Number->RegisterComponent();
+            }
         }
         Bounds += P;
     }
