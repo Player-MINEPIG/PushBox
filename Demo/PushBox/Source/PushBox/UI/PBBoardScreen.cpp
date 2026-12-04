@@ -336,7 +336,7 @@ void APBHUD::BoardScreen()
             Rect(40,Y+13,10,10,Surface->Color);
         }
         Label(TEXT("地块附加项"),26,527,1.12,Aqua,false,true);
-        Btn(24,550,194,TEXT("转座   @"),Socket,Brush==SocketTool);
+        Btn(24,550,194,TEXT("螺旋转座"),Socket,Brush==SocketTool);
         Btn(24,592,194,TEXT("滚压触点   R"),Roll,Brush==RollTool);
         Btn(24,650,194,TEXT("擦除"),Erase,Brush==Rubber);
         Label(TEXT("初始组件"),R,99,1.2,Aqua,false,true);
@@ -376,18 +376,31 @@ void APBHUD::BoardScreen()
             if (C && C->Start) Tint=Aqua;
             if (C && C->Exit) Tint=Gold;
             const bool Active=L==S.Layer;
-            if (!Active) Tint*=.38f;
+            if (!Active) { Tint*=.48f; Tint.A=1.; }
             const FVector2D A(Z*.47,0),D(Skew*Z*.47,-Depth*Z*.47);
-            if (S.SideView && C)
-                for (double H=1;H<Z*.42;H+=1)
-                    Line(P-D-A+FVector2D(0,H),P-D+A+FVector2D(0,H),Tint*.36f,1.6);
             if (S.SideView)
             {
-                for (double H=-D.Y;H>=D.Y;H-=1)
+                auto Outline=[&](FLinearColor Color,float Weight)
                 {
-                    const auto Q=P+D*(H/D.Y);
-                    Line(Q-A,Q+A,Tint,1.5);
+                    Line(P-A-D,P+A-D,Color,Weight); Line(P+A-D,P+A+D,Color,Weight);
+                    Line(P+A+D,P-A+D,Color,Weight); Line(P-A+D,P-A-D,Color,Weight);
+                };
+                if (C)
+                {
+                    const double Drop=Z*(L>0 ? .88 : .2);
+                    for (double H=1;H<Drop;H+=1)
+                    {
+                        const FVector2D Down(0,H);
+                        Line(P-D-A+Down,P-D+A+Down,Tint*.42f,1.6);
+                        Line(P-D+A+Down,P+D+A+Down,Tint*.65f,1.6);
+                    }
+                    for (double H=-D.Y;H>=D.Y;H-=1)
+                    {
+                        const auto Q=P+D*(H/D.Y);
+                        Line(Q-A,Q+A,Tint,1.5);
+                    }
                 }
+                Outline(Active && C ? Aqua : FLinearColor(.045,.12,.16),Active && C ? 1.6f : .7f);
             }
             else Rect(P.X-A.X,P.Y+D.Y,A.X*2,-D.Y*2,Tint);
             if (Active && Hover && I==HI && J==HJ)
@@ -399,20 +412,30 @@ void APBHUD::BoardScreen()
             FString Name=C->Start ? TEXT("起") : C->Exit ? TEXT("终") : Surface ? Surface->Label.ToString().Left(2) : TEXT("?");
             if (C->Surface==Deck) Name.Reset();
             const auto Ink=Tint.GetLuminance()>.36 ? FLinearColor::Black : FLinearColor::White;
-            if (C->Socket) Name+=TEXT("@");
+            if (Surface && (C->Socket || Surface->Trait==EPBDeckTrait::Reverse)) Name+=Surface->TurnSign()>0 ? TEXT("顺") : TEXT("逆");
             if (C->Roll) Name+=Surface && Surface->Circuit==EPBCircuit::Switch ? TEXT("R+") : TEXT("R");
-            if (!Active) Name=FString::Printf(TEXT("%d层"),L);
+            if (!Active) Name+=FString::Printf(TEXT(" %d"),L);
             Label(Name,P.X,P.Y,FMath::Min(.95f,Z/(S.SideView ? 52.f : 42.f)),Ink,true);
         };
         const int32 Rows=FMath::CeilToInt(Height/(Z*Depth)*.5);
         const int32 Cols=FMath::CeilToInt(Mid/Z+Rows*Skew);
         for (int32 I=Rows;I>=-Rows;--I)
             for (int32 J=-Cols;J<=Cols;++J)
-                DrawCell(I,J,S.Layer,B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
+                DrawCell(I,J,S.Layer,S.SideView ? nullptr : B.Tiles.Find({S.Center.X+I,S.Center.Y+J,S.Layer}));
         if (S.SideView)
-            for (const auto& E:B.Tiles)
-                if (E.Key.Z!=S.Layer)
-                    DrawCell(E.Key.X-S.Center.X,E.Key.Y-S.Center.Y,E.Key.Z,&E.Value);
+        {
+            TArray<FIntVector> Cells;
+            B.Tiles.GetKeys(Cells);
+            Cells.Sort([&](FIntVector A,FIntVector B)
+            {
+                if ((A.Z==S.Layer)!=(B.Z==S.Layer)) return B.Z==S.Layer;
+                if (A.X!=B.X) return A.X>B.X;
+                if (A.Z!=B.Z) return A.Z<B.Z;
+                return A.Y<B.Y;
+            });
+            for (const auto& Cell:Cells)
+                DrawCell(Cell.X-S.Center.X,Cell.Y-S.Center.Y,Cell.Z,B.Tiles.Find(Cell));
+        }
         Label(TEXT("PgUp / PgDn 换层    V 切视角    仅编辑当前层    右键擦除    滚轮缩放    方向键平移"),Mid,Height-43,.87,Grey,true);
     }
     Label(S.Notice,Mid,Height-17,.93,Gold,true);

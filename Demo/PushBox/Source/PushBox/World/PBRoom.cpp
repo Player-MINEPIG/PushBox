@@ -4,6 +4,7 @@
 #include "Rendering/PBModel.h"
 #include "EngineUtils.h"
 #include "Components/TextRenderComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 
 namespace
 {
@@ -31,16 +32,11 @@ APBTile::APBTile()
     Mark->SetVerticalAlignment(EVRTA_TextCenter);
     Mark->SetWorldSize(49.f);
     Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    SocketMark=CreateDefaultSubobject<UTextRenderComponent>(TEXT("TurnSocketMark"));
-    SocketMark->SetupAttachment(RootComponent);
-    SocketMark->SetRelativeLocation(FVector(26,0,3));
-    SocketMark->SetRelativeRotation(FRotator(90,0,0));
-    SocketMark->SetHorizontalAlignment(EHTA_Center);
-    SocketMark->SetVerticalAlignment(EVRTA_TextCenter);
-    SocketMark->SetWorldSize(26);
-    SocketMark->SetText(FText::FromString(TEXT("@")));
-    SocketMark->SetTextRenderColor(FColor(203,145,255));
-    SocketMark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Spiral=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("TurnSpiral"));
+    Spiral->SetupAttachment(RootComponent);
+    Spiral->SetStaticMesh(PBModel::Shape(false));
+    Spiral->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Spiral->SetCastShadow(false);
     for (int32 I=0; I<5; ++I)
         Stripes.Add(PBModel::Part(this,*FString::Printf(TEXT("Inlay%d"),I),RootComponent,false,FVector::ZeroVector,FVector(.055,.78,.025)));
 }
@@ -99,7 +95,10 @@ void APBTile::Tick(float Dt)
 void APBTile::Style()
 {
     if (!Surface) return;
-    SocketMark->SetVisibility(HasSocket());
+    Mark->SetRelativeLocation(FVector(HasSocket() ? -11. : 0.,0.,3.));
+    Mark->SetWorldSize(HasSocket() ? 37.f : 49.f);
+    Spiral->ClearInstances();
+    Spiral->SetVisibility(HasSocket());
     DisplayCircuit(false);
     Chassis->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/PushBox/Orbital/SM_OrbitalDeck.SM_OrbitalDeck")));
     Chassis->EmptyOverrideMaterials();
@@ -121,10 +120,33 @@ void APBTile::DisplaySocket(bool bReady)
 {
     const bool Centered=Surface && Surface->Circuit==EPBCircuit::None && !bRollContact &&
         !Surface->bWorkshop && Surface->Ribs==0 && Surface->GetFName()!=TEXT("LiftExit");
-    SocketMark->SetRelativeLocation(FVector(Centered ? 0. : 21.,0.,3.5));
-    SocketMark->SetWorldSize(Centered ? 47.f : 30.f);
-    SocketMark->SetText(FText::FromString(bReady ? (Surface->Trait==EPBDeckTrait::Reverse ? TEXT("CW") : TEXT("@")) : TEXT("-")));
-    SocketMark->SetTextRenderColor(bReady ? FColor(92,28,141) : FColor(64,67,80));
+    Spiral->SetRelativeLocation(FVector(Centered ? 0. : 19.,0.,3.5));
+    Spiral->SetRelativeScale3D(FVector(Centered ? 1. : .53));
+    PBModel::Paint(Spiral,bReady ? FLinearColor(.23,.013,.49) : FLinearColor(.075,.075,.09));
+    if (!Spiral->GetInstanceCount())
+    {
+        // Positive world yaw runs clockwise when viewed from above.
+        const double Sign=Surface->TurnSign();
+        auto Point=[Sign](double T)
+        {
+            const double A=Sign*(T*7.1-2.);
+            return FVector(FMath::Cos(A),FMath::Sin(A),0.)*(3.+20.*T);
+        };
+        auto Stroke=[this](FVector A,FVector B,double Width)
+        {
+            const FVector D=B-A;
+            Spiral->AddInstance(FTransform(D.Rotation(),(A+B)*.5,FVector(D.Size()+1.6,Width,1.4)/100.));
+        };
+        for (int32 I=0;I<52;++I) Stroke(Point(I/52.),Point((I+1)/52.),4.6);
+        const FVector Tip=Point(1.),Forward=(Tip-Point(.998)).GetSafeNormal();
+        const FVector Side=FVector::CrossProduct(FVector::UpVector,Forward);
+        for (int32 I=0;I<=10;++I)
+        {
+            const FVector P=Tip+Forward*(I-3.);
+            const FVector Wing=Side*(8.-.77*I);
+            Stroke(P-Wing,P+Wing,2.);
+        }
+    }
     for (int32 I=3;I<5;++I)
     {
         Stripes[I]->SetVisibility(true);
@@ -142,8 +164,8 @@ FIntPoint APBRoom::Grid(const FVector& World)
 FString FPBTileEntry::Name() const
 {
     if (bRoll && Surface->Circuit==EPBCircuit::Switch) return TEXT("R+ 滚压换相台");
-    if (bSocket && bRoll) return TEXT("@ 转座 · R 滚压触点");
-    if (bSocket) return TEXT("@ 回转盘转座");
+    if (bSocket && bRoll) return TEXT("螺旋转座 · R 滚压触点");
+    if (bSocket) return TEXT("螺旋转座");
     if (bRoll) return TEXT("R 滚压触点");
     return Surface->Label.ToString();
 }
@@ -152,7 +174,7 @@ FString FPBTileEntry::Instructions() const
 {
     FString Terrain=Surface->Description.ToString();
     if (Surface->GetFName()==TEXT("LiftExit"))
-        Terrain=TEXT("金色电梯接触即离站。带星标的楼层要先点亮全部信标。\n灰色电梯上显示 *，可以借道。");
+        Terrain=TEXT("抵达金色电梯后选择去向。带星标的楼层要先点亮全部信标。\n灰色电梯上显示 *，可以借道。");
     else if (Surface->GetFName()==TEXT("Ice"))
         Terrain=TEXT("冰面摩擦小，点火后会滑得更远。\n停稳后，贴地的翻滚器可以沿箭头方向翻滚。\n如果落点悬空，方块会掉下去。");
     else if (Surface->Circuit==EPBCircuit::Beacon)
@@ -161,8 +183,8 @@ FString FPBTileEntry::Instructions() const
     TArray<FString> Lines;
     if (bSocket)
     {
-        Lines.Add(TEXT("盘面朝下，在 @ 上停稳后启动，原地转动九十度。"));
-        Lines.Add(TEXT("每次停靠限转一次。短横表示已用，离开并重新进格可复位。"));
+        Lines.Add(TEXT("盘面贴地，停稳后沿箭头转九十度。"));
+        Lines.Add(TEXT("箭头变灰后，离开再回来即可再转。"));
     }
     if (bRoll && Surface->Circuit==EPBCircuit::Switch)
     {
@@ -228,6 +250,8 @@ bool APBRoom::IndexTiles()
         UE_LOG(LogTemp, Error, TEXT("Missing campaign entry for %s"), *FloorId.ToString());
         return false;
     }
+    UsedSocket=nullptr;
+    bLayered=false;
     Tiles.Empty();
     FBox Bounds(ForceInit);
     for (TActorIterator<APBTile> It(GetWorld()); It; ++It)

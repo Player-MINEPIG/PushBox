@@ -2,7 +2,7 @@
 
 官方棋盘是游戏直接读取的 JSON。请保留在项目的 `Design/Boards` 下，构建规则会自动打包。放进 `Content` 会触发 UE 数据表导入提示，遇到该提示直接取消即可。本机自制关卡另存于 `Saved/Boards`。
 
-战役只使用两张 UE 地图。Title 负责菜单，Game 提供共享场景。直接试玩 Game 默认进入普通第 1 关。选关和乘梯通过 PBIndex（从 0 开始）与 PBHard 指定棋盘，自制试玩使用 PBLocal 和内存草稿。旧楼层 ID 保持不变。
+战役只使用两张 UE 地图。Title 负责菜单，Game 提供共享场景。直接试玩 Game 默认进入普通第 1 关。首次进入通过 PBIndex（从 0 开始）与 PBHard 指定棋盘。通关乘梯时在 Game 内异步读取目标 JSON，出屏后替换棋盘。自制试玩使用 PBLocal 和内存草稿。旧楼层 ID 保持不变。
 
 修改 Design/paired_course.py 后运行该脚本，直接生成 Course.json 和 Design/Boards 下的棋盘。运行 check_course.py 核对考点及全部导出，再运行 review_course.py 更新复核文档。只改布局、攻略或回放无需启动 UE。改章节、关名或奖励时另用 UE Python 运行 bake_course.py 同步 PairedCampaign。增减楼层还需在该资产中维护对应的稳定 ID 和初始奖励。
 
@@ -10,7 +10,7 @@
 
 modules 按库存顺序给出选关直达时的完整组件列表。type 使用 UE 类路径，face 为 -1 表示尚未安装。推进器从第 1 关可用，翻滚器、回转盘、跨隙足、磁引器分别从第 4、7、17、20 关可用。连续乘梯时由战役系统继承装配。通关记录和全解锁开关属于玩家进度。
 
-新增地表 Anchor、Reverse、Glide、Brake 由地表资产记录特性。Reverse 自带顺时针转座。磁引器使用 /Script/PushBox.PBMagnet。棋盘格式保持版本 1。旧存档按楼层编号沿用，前四层保留历史文件名以兼容已有记录。
+新增地表 Anchor、Reverse、Glide、Brake 由地表资产记录特性。普通 socket 顺时针旋转，Reverse 自带逆时针转座。磁引器使用 /Script/PushBox.PBMagnet。棋盘格式保持版本 1。旧存档按楼层编号沿用，前四层保留历史文件名以兼容已有记录。
 
 ## 滚压换相
 

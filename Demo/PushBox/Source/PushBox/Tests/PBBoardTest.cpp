@@ -67,11 +67,22 @@ namespace
                     H->PaintCell({1,0},false,true);
                     Test.TestTrue(TEXT("Two decks share XY"),S->Draft.Tiles.Contains({1,0,1}) && S->Draft.Tiles.Contains({1,0,0}));
                     Test.TestTrue(TEXT("Save layered draft"),S->Draft.Write(File));
+                    Step=101;
+                    Next=Now+.45;
+                    return false;
+                case 101:
+                    FScreenshotRequest::RequestScreenshot(TEXT("BoardLayerView"),true,false);
+                    Step=102;
+                    Next=Now+.35;
+                    return false;
+                case 102:
+                    Step=1;
                     {
-                    FPBBoard Copy;
-                    Test.TestTrue(TEXT("Read both heights"),Copy.Read(File) && Copy.Tiles.Contains({1,0,1}) && Copy.Tiles.Contains({1,0,0}));
-                    Copy.Tiles.Add({2,0,4},Copy.Tiles.FindChecked({1,0,1}));
-                    Test.TestFalse(TEXT("Imported roof rejected"),S->Validate(Copy).IsEmpty());
+                        FPBBoard Copy;
+                        Test.TestTrue(TEXT("Read both heights"),Copy.Read(File) && Copy.Tiles.Contains({1,0,1}) && Copy.Tiles.Contains({1,0,0}));
+                        const FPBCell Roof=Copy.Tiles.FindRef({1,0,1});
+                        Copy.Tiles.Add({2,0,4},Roof);
+                        Test.TestFalse(TEXT("Imported roof rejected"),S->Validate(Copy).IsEmpty());
                     }
                     H->PaintCell({1,0},true,true);
                     Click(Width/2-170,98);

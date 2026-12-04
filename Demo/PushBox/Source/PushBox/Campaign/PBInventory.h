@@ -30,7 +30,7 @@ public:
     FString CollectExit(const APBRoom& Room);
     void RestoreEntry();
     void PrepareSelection();
-    void RememberFloor(FName Id) const;
+    void RememberFloor(FName Id);
     FName RememberedFloor(bool Hard) const;
     bool Fit(int32 Item, int32 Face);
     void Align(int32 Item,int32 Turns) { Owned[Item].MountTurns=(Turns%4+4)%4; }
@@ -40,6 +40,7 @@ public:
     FQuat Orientation = FQuat::Identity;
 private:
     TSet<FName> NormalWins, HardWins;
+    FName LastNormal,LastHard;
     bool bAllOpen=false;
     void SaveProgress() const;
     UPROPERTY() TArray<FPBItem> Owned;

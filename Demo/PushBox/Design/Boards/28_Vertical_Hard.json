@@ -1,13 +1,13 @@
 {
   "version": 2,
   "title": "28  落差换道",
-  "hint": "两侧都能落地，只有南侧能接上下层磁锚。东墙向南滚，预装西面的磁引器会朝南，南面的喷口会朝东。落地取灯，向南磁引，再向西推进。",
+  "hint": "南侧低台是陷阱。底喷起跳，东侧滚筒向南横滚。预装西面的磁引器会朝南，下落经过一层就吸向远锚。南面的喷口翻后朝东，向西取灯，再向西落到电梯。",
   "fixedKit": true,
   "tiles": [
     {
       "x": 0,
       "y": 0,
-      "z": 2,
+      "z": 1,
       "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
       "start": true,
       "exit": false
@@ -23,7 +23,7 @@
     {
       "x": 0,
       "y": -1,
-      "z": 1,
+      "z": 2,
       "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false
@@ -32,20 +32,28 @@
       "x": 0,
       "y": 1,
       "z": 0,
-      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
       "start": false,
       "exit": false
     },
     {
       "x": 0,
       "y": 4,
-      "z": 0,
+      "z": 1,
       "surface": "/Game/PushBox/Surfaces/Anchor.Anchor",
       "start": false,
       "exit": false
     },
     {
       "x": -1,
+      "y": 4,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Beacon.Beacon",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": -2,
       "y": 4,
       "z": 0,
       "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
@@ -64,6 +72,10 @@
     },
     {
       "type": "/Script/PushBox.PBMagnet",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBThruster",
       "face": -1
     }
   ]

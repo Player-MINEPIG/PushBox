@@ -22,6 +22,32 @@ inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<
             }
         return INDEX_NONE;
     };
+    const auto FloorName=Box.Floor()->FloorId.ToString();
+    if (FloorName==TEXT("26_Vertical"))
+    {
+        Fit(0,TEXT("下"));
+        Box.Fire(0); Tick(96);
+        Test.TestTrue(TEXT("Bottom jet clears a one-level ledge"),!Box.TileHere() && Box.GetActorLocation().Z>145.);
+        Tick(160);
+        Test.TestTrue(TEXT("Without side thrust gravity returns to launch"),Box.Settled() && Box.TileHere()==Box.Floor()->StartTile);
+        Box.Restart(); Tick(125);
+    }
+    if (FloorName==TEXT("29_Vertical") && Box.Floor()->bHard)
+    {
+        Fit(1,TEXT("东"));
+        Box.Fire(1); Tick(200);
+        Test.TestTrue(TEXT("Ground pull catches the low decoy"),Box.TileHere()==Box.Floor()->At({2,0},0));
+        Box.Restart(); Tick(125);
+    }
+    if (FloorName==TEXT("30_Vertical"))
+    {
+        const int32 Face=Fit(1,Box.Floor()->bHard ? TEXT("西") : TEXT("东"));
+        for (int Turn=0;Turn<4;++Turn)
+            if (Box.RollerHeading(Face,Turn)==TEXT("上")) Box.AlignRoller(1,Turn);
+        Box.Fire(1); Tick(40);
+        Test.TestTrue(TEXT("Suspended wall cannot be gripped from ground"),Box.Settled() && Box.TileHere()==Box.Floor()->StartTile);
+        Box.Restart(); Tick(125);
+    }
     FIntPoint Position=APBRoom::Grid(Box.GetActorLocation());
     for (const auto& Value:Actions)
     {
