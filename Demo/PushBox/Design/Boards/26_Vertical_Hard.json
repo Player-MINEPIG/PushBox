@@ -1,8 +1,7 @@
 {
   "version": 2,
   "title": "26  离地点火",
-  "hint": "两边都能登高。先向东上有灯的台，再从这里起跳向南。出发前给两次侧推各留一个面。",
-  "fixedKit": true,
+  "hint": "两次登高都向东，把南向移动交给跨隙足。先跳到东侧信标，从灯上向南跨过断口，再次起跳向东。",
   "tiles": [
     {
       "x": 0,
@@ -30,7 +29,15 @@
     },
     {
       "x": 1,
-      "y": 1,
+      "y": 2,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/Deck.Deck",
+      "start": false,
+      "exit": false
+    },
+    {
+      "x": 2,
+      "y": 2,
       "z": 2,
       "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
       "start": false,
@@ -43,7 +50,19 @@
       "face": -1
     },
     {
-      "type": "/Script/PushBox.PBThruster",
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
       "face": -1
     },
     {

@@ -39,7 +39,7 @@ public:
     UFUNCTION(BlueprintCallable) void ArchiveGroup(int32 Group);
 private:
     enum class EOverlay { None, Menu, Guide, Refit, Archive, Floors, Library, Editor };
-    enum class EAction { ToggleIntro, Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Depart, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
+    enum class EAction { Rate, ToggleIntro, Map, Back, Menu, Guide, Resume, Refit, Archive, CloseArchive, Restart, Turn, Direction, Fire, PickFace, PickItem, CycleItem, ExitRefit, Group, Page, Floors, Section, Depart, Travel, Difficulty, UnlockAll, Align, Start, Title, Quit, Editor, Library, Board, LeaveBoard, DeleteBoard };
     UPROPERTY() TMap<FName,TObjectPtr<class UPBScreen>> Screens;
     TSet<FName> VisiblePages;
     UPBScreen* ActivePage=nullptr;

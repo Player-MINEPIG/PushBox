@@ -89,7 +89,6 @@ FString UPBBoards::Validate(const FPBBoard& B) const
 bool UPBBoards::Install(APBRoom& Room,const FPBBoard& B,bool Local)
 {
     if (!Validate(B).IsEmpty()) return false;
-    Room.bFixedKit=B.FixedKit;
     Room.bHasBoardInventory=true;
     Room.BoardInventory.Reset();
     for (const auto& M:B.Modules)

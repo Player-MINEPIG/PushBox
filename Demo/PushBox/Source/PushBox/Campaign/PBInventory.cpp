@@ -113,7 +113,6 @@ FString UPBInventory::CollectExit(const APBRoom& Room)
 
 void UPBInventory::Arrive(const APBRoom& Room)
 {
-    if (Room.bFixedKit) PrepareSelection();
     bHard=Room.bHard;
     const bool Direct=Room.bHasBoardInventory && Owned.IsEmpty() && Claimed.IsEmpty();
     if (Direct)

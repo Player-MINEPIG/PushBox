@@ -23,6 +23,31 @@ inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<
         return INDEX_NONE;
     };
     const auto FloorName=Box.Floor()->FloorId.ToString();
+    if (FloorName.EndsWith(TEXT("_Vertical")))
+    {
+        Test.TestEqual(TEXT("Both difficulties inherit all six parts"),Box.Inventory()->Items().Num(),6);
+        if (Box.Inventory()->Items().Num()!=6) return false;
+        Test.TestTrue(TEXT("Second jet is carried as item six"),Box.Inventory()->Items()[5].Spec()->IsA<UPBThruster>());
+        if (FloorName==TEXT("26_Vertical"))
+        {
+            Test.TestEqual(TEXT("New jet awaits manual fitting"),Box.Inventory()->Items()[5].Face,INDEX_NONE);
+            Test.TestTrue(TEXT("Existing equipment survives the chapter boundary"),Box.Inventory()->Items()[0].Face!=INDEX_NONE);
+        }
+    }
+    if (FloorName==TEXT("27_Vertical") && Box.Floor()->bHard)
+    {
+        const int Face=Fit(1,TEXT("东"));
+        for (int Turn=0;Turn<4;++Turn)
+            if (Box.RollerHeading(Face,Turn)==TEXT("上")) Box.AlignRoller(1,Turn);
+        Box.Fire(1); Tick(20);
+        Test.TestTrue(TEXT("Opposing walls prevent motion and rotation"),Box.Settled() &&
+            Box.FaceName(Face)==TEXT("东") && Box.Feedback().Contains(TEXT("夹住")));
+        Box.Restart(); Tick(125);
+    }
+    if (FloorName==TEXT("28_Vertical") && !Box.Floor()->bHard)
+    {
+        Test.TestFalse(TEXT("Lower landing cannot skip the wall-top beacon"),Box.Floor()->ExitUnlocked());
+    }
     if (FloorName==TEXT("26_Vertical"))
     {
         Fit(0,TEXT("下"));
@@ -34,24 +59,24 @@ inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<
     }
     if (FloorName==TEXT("28_Vertical") && Box.Floor()->bHard)
     {
-        Fit(2,TEXT("西"));
-        Box.Fire(2); Tick(170);
+        Fit(4,TEXT("西"));
+        Box.Fire(4); Tick(170);
         Test.TestTrue(TEXT("Start is off the magnetic lane"),Box.TileHere()==Box.Floor()->StartTile);
         Box.Restart(); Tick(125);
     }
     if (FloorName==TEXT("29_Vertical") && Box.Floor()->bHard)
     {
         Fit(0,TEXT("下"));
-        Fit(1,TEXT("东"));
-        Box.Fire(1); Tick(200);
+        Fit(4,TEXT("东"));
+        Box.Fire(4); Tick(200);
         Test.TestTrue(TEXT("Ground pull catches the low decoy"),Box.TileHere()==Box.Floor()->At({2,0},0));
-        Box.Fire(0); Tick(84); Box.Fire(1); Tick(180);
+        Box.Fire(0); Tick(84); Box.Fire(4); Tick(180);
         Test.TestTrue(TEXT("Adjacent upper anchor cannot rescue the low route"),Box.TileHere()==Box.Floor()->At({2,0},0));
         Box.Restart(); Tick(125);
     }
     if (FloorName==TEXT("30_Vertical"))
     {
-        const int32 Face=Fit(1,Box.Floor()->bHard ? TEXT("西") : TEXT("东"));
+        const int32 Face=Fit(1,TEXT("东"));
         for (int Turn=0;Turn<4;++Turn)
             if (Box.RollerHeading(Face,Turn)==TEXT("上")) Box.AlignRoller(1,Turn);
         Box.Fire(1); Tick(40);

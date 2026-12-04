@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/PBBox.h"
 #include "UnrealClient.h"
+#include "UI/PBHUD.h"
 
 namespace
 {
@@ -42,21 +43,51 @@ public:
                     if (Box->FaceName(Face)==Side) { Box->Fit(Id,Face); return Face; }
                 return INDEX_NONE;
             };
-            // The same rig should catch two different anchors solely by changing timing.
-            for (const int Delay:{48,90,104})
+            auto* HUD=CastChecked<APBHUD>(PC->GetHUD());
+            int32 W,H;
+            PC->GetViewportSize(W,H);
+            const double Scale=FMath::Min(W/1220.,H/710.);
+            auto ChangeRate=[&](double Expected)
+            {
+                Test.TestTrue(TEXT("Rate control accepts click"),HUD->Click({W-254*Scale,43*Scale},*Box));
+                Test.TestEqual(TEXT("Selected simulation speed"),World->GetGameInstance()->GetSubsystem<UPBBoards>()->PlayRate,Expected);
+            };
+            // Compare the same half-second of motion and cooldown at three real durations.
+            Mount(0,TEXT("下"));
+            Box->Fire(0);
+            Tick(60);
+            const double Z=Box->GetActorLocation().Z,Remaining=Box->CooldownLeft(0);
+            for (double Rate:{.5,2.})
+            {
+                Box->Restart(); Tick(260);
+                Mount(0,TEXT("下"));
+                Box->Fire(0);
+                ChangeRate(Rate);
+                Tick(int(60/Rate));
+                Test.TestTrue(TEXT("Equal jump height and cooldown at equal simulation time"),
+                    FMath::IsNearlyEqual(Box->GetActorLocation().Z,Z,.01) &&
+                    FMath::IsNearlyEqual(Box->CooldownLeft(0),Remaining,.001));
+            }
+            ChangeRate(1.);
+            // Waiting longer in the launch column never lines up with the upper anchor.
+            for (bool Shift:{false,true})
             {
                 Box->Restart(); Tick(125);
                 Mount(0,TEXT("下"));
-                const int Face=Mount(1,TEXT("西"));
-                Mount(2,TEXT("南"));
+                const int Face=Mount(1,TEXT("东"));
+                Mount(4,TEXT("北"));
                 for (int Turn=0;Turn<4;++Turn)
                     if (Box->RollerHeading(Face,Turn)==TEXT("上")) Box->AlignRoller(1,Turn);
                 Box->Fire(0); Tick(96);
-                Box->Fire(1); Tick(Delay);
-                Box->Fire(2); Tick(190);
-                const bool Low=Delay==48;
-                Test.TestTrue(FString::Printf(TEXT("Magnetic capture after %d ticks"),Delay),
-                    Box->Settled() && Box->TileHere()==Box->Floor()->At({0,Low ? 2 : 4},Low ? 2 : 3));
+                Box->Fire(1); Tick(42);
+                if (Shift) Box->Fire(0);
+                Tick(56);
+                Box->Fire(4); Tick(220);
+                if (Shift)
+                    Test.TestTrue(TEXT("Lateral transfer catches the upper anchor"),
+                        Box->Settled() && Box->TileHere()==Box->Floor()->At({1,-4},3));
+                else
+                    Test.TestTrue(TEXT("Vertical-only attempt misses the high lane"),Box->TileHere()==Box->Floor()->StartTile);
             }
             return true;
         }

@@ -159,7 +159,7 @@ def main():
             _,steps=route(r[mode])
             lines+=["",f"### {label}操作推演",""]+[f"{i}. {s}。" for i,s in enumerate(steps,1)]
     lines+=["","## 立体航道","",
-            "第 26 至 30 关使用独立配装。格点搜索只覆盖前 25 对，立体关用 UE 按 120 Hz 回放，检查落点高度和通关。"]
+            "第 25 关获得第二只推进器。第 26 至 30 关保留全部六件，攻略只列出示例路线需要的安装面。格点搜索只覆盖前 25 对，立体关用 UE 按 120 Hz 回放，检查落点高度和通关。"]
     for r in rows[len(results):]:
         lines+=["",f'### {r["n"]} {r["title"]}',"",r["focus"],"",r["extra"]]
     lines+=["","## 旧版逐关复核","",*previous(rows)]

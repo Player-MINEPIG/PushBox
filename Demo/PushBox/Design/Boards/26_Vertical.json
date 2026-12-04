@@ -2,7 +2,6 @@
   "version": 2,
   "title": "26  离地点火",
   "hint": "一只喷口朝下，另一只朝西。先起跳，等箱底高过台沿，再向东推进。",
-  "fixedKit": true,
   "tiles": [
     {
       "x": 0,
@@ -24,6 +23,22 @@
   "modules": [
     {
       "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBGyro",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBVault",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBMagnet",
       "face": -1
     },
     {

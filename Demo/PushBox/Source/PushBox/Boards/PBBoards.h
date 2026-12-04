@@ -17,7 +17,7 @@ struct FPBPart
 struct FPBBoard
 {
     FString Title, Hint;
-    bool Seal=false, FixedKit=false;
+    bool Seal=false;
     TMap<FIntVector,FPBCell> Tiles;
     TArray<FPBPart> Modules;
     bool Read(const FString& File);
@@ -56,6 +56,9 @@ public:
     bool HasDraft=false, Dirty=false, FromEditor=false, BrowseOfficial=false;
     EPBReturn ReturnTo=EPBReturn::None;
     FIntPoint Center=FIntPoint::ZeroValue;
+    // Session preference, shared across travel and independent board previews.
+    double PlayRate=1.;
+    void CycleRate() { PlayRate=PlayRate==1. ? .5 : PlayRate==.5 ? 2. : 1.; }
     int32 Layer=0;
     bool SideView=false;
     int32 Zoom=38, Page=0;
