@@ -269,6 +269,11 @@ void APBHUD::Flight(const APBBox& Box)
         if (Title->GetText().ToString()!=Caption) Title->SetText(FText::FromString(Caption));
     if (ActivePage->Region(TEXT("Slot_Compass"),P,S))
         Compass(Box,P.X+S.X*.5,P.Y+S.Y*.5);
+    if (Room.bLayered)
+    {
+        Label(FString::Printf(TEXT("高度  %.1f 层"),(Box.GetActorLocation().Z-45.)/100.),149,232,1.,Cyan,true);
+        Label(TEXT("空格启动底喷  ·  数字键启动组件"),149,254,.78,Muted,true);
+    }
     FString Circuit = Room.CircuitStatus();
     if (Room.bSealGyro && Box.Inventory()->Items().ContainsByPredicate(
         [](const FPBItem& Item){ return Item.Spec()->IsA<UPBGyro>(); }))

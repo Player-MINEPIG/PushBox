@@ -138,7 +138,8 @@ def generate():
                                  and (not a.startswith("V") or any(b.startswith("J") for b in actions))]
         if n in (2,3,4,6,7,8,9,10,12,13,14,15,16,17,18,19,20): hard["hint"]=extra
         rows.append(dict(n=n,lesson=LESSONS[n-1][0],title=title,chapter=CHAPTERS[(n-1)//5],focus=focus,extra=extra,normal=normal,hard=hard))
-    return rows
+    from vertical_course import generate as vertical
+    return rows+vertical()
 
 
 if __name__=="__main__":

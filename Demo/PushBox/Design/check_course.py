@@ -156,7 +156,7 @@ def verify(rows):
     profiles={}
     patterns=sorted({p for pair in CHECKS for p in pair})
     results=[]
-    for row,(base,extra) in zip(rows,CHECKS,strict=True):
+    for row,(base,extra) in zip(rows[:len(CHECKS)],CHECKS,strict=True):
         n=row["n"]
         if n in TRAPS: check_trap(n,row["hard"])
         normal=set()
@@ -198,4 +198,4 @@ if __name__=="__main__":
     assert rows==json.loads((ROOT/"Course.json").read_text(encoding="utf8"))
     from export_boards import export
     export(rows,check=True)
-    print(len(results),"pairs verified")
+    print(len(results),"planar pairs searched,",len(rows)-len(results),"vertical pairs exported for UE replay")

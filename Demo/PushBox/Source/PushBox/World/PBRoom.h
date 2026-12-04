@@ -132,7 +132,12 @@ public:
     bool HasNextFloor() const;
     static constexpr double CellSize = 100.;
     static FIntPoint Grid(const FVector& World);
-    APBTile* At(FIntPoint Cell) const;
+    APBTile* At(FIntPoint Cell,int32 Height=0) const;
+    bool Blocked(FVector Feet) const;
+    bool ClearArc(FVector From,FVector To,double Rise) const;
+    bool bLayered=false;
+    bool bFixedKit=false;
+    int32 StartHeight=0;
     APBTile* PickTile(FVector Origin,FVector Ray,double MaxDistance) const;
     FVector BoardCenter = FVector::ZeroVector;
     double BoardSpan = 0.;
@@ -154,6 +159,6 @@ private:
     int32 Targets = 0, NextMark = 1;
     int32 BeaconCount=0, RemainingBeacons=0;
     bool bAmber = false, bHasGates = false;
-    UPROPERTY() TMap<FIntPoint,TObjectPtr<APBTile>> Tiles;
+    UPROPERTY() TMap<FIntVector,TObjectPtr<APBTile>> Tiles;
 };
 

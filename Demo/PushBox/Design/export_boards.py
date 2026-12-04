@@ -10,6 +10,7 @@ tokens=dict(zip("SE.MI!*+baxAC~B","LiftStart LiftExit Deck Workshop Ice SpeedBum
 tokens["r"]="Toggle"
 
 def floor_id(n):
+    if n>=26: return f"{n:02}_Vertical"
     suffix = {1:"Ignition", 2:"Reorient", 3:"Drift", 4:"Momentum"}.get(n,"Orbital")
     return f"{n:02}_{suffix}"
 
@@ -20,6 +21,20 @@ def boards(rows):
         assert row["n"] == n
         for hard in (False,True):
             plan = row["hard" if hard else "normal"]
+            if "kit" in plan:
+                tiles=[]
+                for x,y,z,t in plan["cells"]:
+                    name=tokens[t]
+                    tiles.append(dict(x=x,y=y,z=z,surface=f"/Game/PushBox/Surfaces/{name}.{name}",
+                                      start=t=="S",exit=t=="E"))
+                assert len({(t["x"],t["y"],t["z"]) for t in tiles})==len(tiles)
+                assert all(sum(t[k] for t in tiles)==1 for k in ("start","exit"))
+                ex=next(t for t in tiles if t["exit"])
+                assert not any(t["x"]==ex["x"] and t["y"]==ex["y"] and t["z"]>ex["z"] for t in tiles)
+                yield floor_id(n)+("_Hard" if hard else "")+".json",dict(
+                    version=2,title=f'{n:02}  {row["title"]}',hint=plan["hint"],fixedKit=True,tiles=tiles,
+                    modules=[dict(type="/Script/PushBox.PB"+m,face=-1) for m in plan["kit"]])
+                continue
             tiles = []
             for x,y,t in sorted(plan["cells"],key=lambda c:(c[1],c[0])):
                 name = tokens[t]

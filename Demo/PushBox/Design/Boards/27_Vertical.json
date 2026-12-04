@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "title": "27  墙是支点",
+  "hint": "滚筒贴东墙，箭头朝上。喷口装在底面。先翻，底面会转到西侧，趁还在空中向东推进。",
+  "fixedKit": true,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "surface": "/Game/PushBox/Surfaces/LiftStart.LiftStart",
+      "start": true,
+      "exit": false
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "surface": "/Game/PushBox/Surfaces/LiftExit.LiftExit",
+      "start": false,
+      "exit": true
+    }
+  ],
+  "modules": [
+    {
+      "type": "/Script/PushBox.PBThruster",
+      "face": -1
+    },
+    {
+      "type": "/Script/PushBox.PBRoller",
+      "face": -1
+    }
+  ]
+}

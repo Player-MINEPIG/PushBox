@@ -27,6 +27,34 @@ inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<
     {
         const FString Action=Value->AsString();
         const TCHAR Op=Action[0];
+        // Timed airborne inputs share the same 120 Hz simulation as the flat campaign.
+        if (Op=='m' || Op=='r')
+        {
+            auto Side=[](TCHAR C) -> const TCHAR* {
+                switch (C) {
+                case 'E': return TEXT("东"); case 'S': return TEXT("南");
+                case 'W': return TEXT("西"); case 'N': return TEXT("北");
+                case 'U': return TEXT("上"); default: return TEXT("下");
+                }
+            };
+            const int32 Id=Action[1]-'0',Face=Fit(Id,Side(Action[2]));
+            if (Op=='r')
+                for (int32 Turn=0;Turn<4;++Turn)
+                    if (Box.RollerHeading(Face,Turn)==Side(Action[3])) Box.AlignRoller(Id,Turn);
+            continue;
+        }
+        if (Op=='f') { Box.Fire(Action[1]-'0'); continue; }
+        if (Op=='t') { Tick(FCString::Atoi(*Action.Mid(1))); continue; }
+        if (Action.StartsWith(TEXT("at")))
+        {
+            TArray<FString> XYZ;
+            Action.Mid(2).ParseIntoArray(XYZ,TEXT(","));
+            const FVector Target(100.*FCString::Atoi(*XYZ[0]),100.*FCString::Atoi(*XYZ[1]),100.*FCString::Atoi(*XYZ[2]));
+            const auto* Tile=Box.TileHere();
+            if (!Test.TestTrue(FString::Printf(TEXT("%s expected %s, box %s"),*Box.Floor()->FloorId.ToString(),*Action,
+                *Box.GetActorLocation().ToString()),Tile && Box.Settled() && Tile->GetActorLocation().Equals(Target,.1))) return false;
+            continue;
+        }
         const bool Transfer=Action==TEXT("Coast6") || Action==TEXT("Coast7");
         const bool IceRun=Action==TEXT("Rush4");
         const int32 H=Transfer || IceRun ? 0 : Action.Len()>1 ? Action[1]-'0' : 0;
@@ -99,7 +127,7 @@ inline bool Fly(FAutomationTestBase& Test, APBBox& Box, const TArray<TSharedPtr<
         if (Box.Floor()->ExitUnlocked() && Position==APBRoom::Grid(Box.Floor()->ExitTile->GetActorLocation())) break;
     }
     Tick(450);
-    return Test.TestTrue(TEXT("Unlocked lift completes traversal"),Box.Phase()==EPBPhase::Complete);
+    return Test.TestTrue(FString::Printf(TEXT("%s completes traversal at %s"),*Box.Floor()->FloorId.ToString(),*Box.GetActorLocation().ToString()),Box.Phase()==EPBPhase::Complete);
 }
 }
 #endif

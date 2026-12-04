@@ -48,7 +48,7 @@ namespace
             auto Mesh=[Box](const TCHAR* Name) { return CastChecked<UStaticMeshComponent>(Box->GetDefaultSubobjectByName(Name)); };
             Advance(120);
             Test.TestTrue(TEXT("Start platform offers refitting"),Box->CanRefit());
-            Test.TestEqual(TEXT("Cumulative rewards"),Box->Inventory()->Items().Num(),Stage<3 ? 1 : Stage<6 ? 2 : Stage<16 ? 3 : Stage<19 ? 4 : 5);
+            if (Stage<25) Test.TestEqual(TEXT("Cumulative rewards"),Box->Inventory()->Items().Num(),Stage<3 ? 1 : Stage<6 ? 2 : Stage<16 ? 3 : Stage<19 ? 4 : 5);
             if (Stage==0)
             {
                 Test.TestEqual(TEXT("Starter requires manual fitting"),Box->Inventory()->Items()[0].Face,INDEX_NONE);
@@ -288,7 +288,7 @@ namespace
                     Box->Restart(); Advance(125);
                 }
                 FitWorld(0,TEXT("西"));
-                if (Stage>=6) FitWorld(2,TEXT("下"));
+                if (Stage>=6 && Stage<25) FitWorld(2,TEXT("下"));
                 if (Stage==4)
                 {
                     FitWorld(0,TEXT("上"));

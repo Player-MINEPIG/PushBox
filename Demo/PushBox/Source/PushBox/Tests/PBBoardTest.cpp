@@ -52,13 +52,30 @@ namespace
                     H->PaintCell({1,0},false,true);
                     H->PaintCell({1,3},false,false);
                     for (int32 Col=0;Col<=3;++Col)
-                        Test.TestTrue(TEXT("Drag fills each crossed cell"),S->Draft.Tiles.Contains({1,Col}));
+                        Test.TestTrue(TEXT("Drag fills each crossed cell"),S->Draft.Tiles.Contains({1,Col,0}));
                     Click(Width-330,39);
                     Test.TestEqual(TEXT("One undo removes entire stroke"),S->Draft.Tiles.Num(),3);
                     Click(Width-245,39);
-                    Test.TestTrue(TEXT("Redo restores stroke"),S->Draft.Tiles.Contains({1,3}) && S->Draft.Tiles.Num()==6);
+                    Test.TestTrue(TEXT("Redo restores stroke"),S->Draft.Tiles.Contains({1,3,0}) && S->Draft.Tiles.Num()==6);
                     Click(Width-330,39);
                     File=UPBBoards::Folder()/(FGuid::NewGuid().ToString()+TEXT(".json"));
+                    Click(Width/2+25,98);
+                    Click(Width/2+145,98);
+                    Test.TestTrue(TEXT("Layer and oblique controls"),S->Layer==1 && S->SideView);
+                    H->PaintCell({2,0},false,true);
+                    Test.TestFalse(TEXT("Cannot roof the exit"),S->Draft.Tiles.Contains({2,0,1}));
+                    H->PaintCell({1,0},false,true);
+                    Test.TestTrue(TEXT("Two decks share XY"),S->Draft.Tiles.Contains({1,0,1}) && S->Draft.Tiles.Contains({1,0,0}));
+                    Test.TestTrue(TEXT("Save layered draft"),S->Draft.Write(File));
+                    {
+                    FPBBoard Copy;
+                    Test.TestTrue(TEXT("Read both heights"),Copy.Read(File) && Copy.Tiles.Contains({1,0,1}) && Copy.Tiles.Contains({1,0,0}));
+                    Copy.Tiles.Add({2,0,4},Copy.Tiles.FindChecked({1,0,1}));
+                    Test.TestFalse(TEXT("Imported roof rejected"),S->Validate(Copy).IsEmpty());
+                    }
+                    H->PaintCell({1,0},true,true);
+                    Click(Width/2-170,98);
+                    Click(Width/2+145,98);
                     S->File=File;
                     Click(390,39);
                     {

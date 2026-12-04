@@ -16,7 +16,8 @@ namespace
         return FVector(FMath::RoundToDouble(V.X), FMath::RoundToDouble(V.Y), FMath::RoundToDouble(V.Z));
     }
     FIntPoint Cell(FVector P) { return APBRoom::Grid(P * APBRoom::CellSize); }
-    FVector Center(FIntPoint P) { return FVector(P.X, P.Y, 0.); }
+    FVector Center(FIntPoint P,double Z=0.) { return FVector(P.X,P.Y,Z); }
+    constexpr double Gravity=4.5;
     FQuat MountPose(FVector Out,int32 Turns)
     {
         const FVector Axle=FMath::Abs(Out.Z)>.5 ? FVector::ForwardVector : FVector::CrossProduct(FVector::UpVector,Out);
@@ -126,7 +127,9 @@ void APBBox::BeginPlay()
 void APBBox::BeginArrival()
 {
     LastSupport = APBRoom::Grid(Room->StartTile->GetActorLocation());
-    Pos = Center(LastSupport);
+    LastHeight=Room->StartHeight;
+    Pos = Center(LastSupport,LastHeight);
+    AirPull=false;
     Velocity = FVector::ZeroVector;
     Jelly = FPBJellyMotion();
     Rotation = Stock->Orientation;
@@ -135,7 +138,7 @@ void APBBox::BeginArrival()
     Progress = 0.;
     Interval = .8;
     Lift = -100.;
-    Room->StartTile->SetActorLocation(FVector(Pos.X*100., Pos.Y*100., Lift));
+    Room->StartTile->SetActorLocation(FVector(Pos.X*100., Pos.Y*100., Pos.Z*100.+Lift));
     DressFaces();
 }
 
@@ -205,8 +208,8 @@ void APBBox::Tick(float Dt)
     SyncVisuals(Dt);
 }
 
-APBTile* APBBox::Under() const { return Room ? Room->At(Cell(Pos)) : nullptr; }
-bool APBBox::Settled() const { return State == EPBPhase::Free && bGround && Velocity.IsNearlyZero() && Pos.Equals(Center(Cell(Pos)), .0001); }
+APBTile* APBBox::Under() const { return Room ? Room->At(Cell(Pos),FMath::RoundToInt(Pos.Z)) : nullptr; }
+bool APBBox::Settled() const { return State == EPBPhase::Free && bGround && Velocity.IsNearlyZero() && Pos.Equals(Center(Cell(Pos),FMath::RoundToDouble(Pos.Z)), .0001); }
 bool APBBox::CanRefit() const
 {
     APBTile* Tile = Under();
@@ -251,6 +254,13 @@ bool APBBox::ApplyGridImpulse(FVector Impulse)
     if (State != EPBPhase::Free) return false;
     if (bGround) Impulse.Z = FMath::Max(0.,Impulse.Z);
     if (Impulse.IsNearlyZero()) return false;
+    // A downward nozzle launches once per takeoff. Side jets remain available in flight.
+    if (Impulse.Z>0.)
+    {
+        if (!bGround) return false;
+        Impulse.Z*=1.2;
+    }
+    AirPull=false;
     Velocity += Impulse;
     if (Velocity.Z > 0.) bGround = false;
     UPBAudio::Cue(this,TEXT("Thrust"));
@@ -283,9 +293,13 @@ bool APBBox::DriveRoller(FVector Outward)
         {
             DrumSpeed[Face]=840.f;
             const int32 Id=Stock->OnFace(Face);
-            if (Outward.Z>-.99) ShowFeedback(TEXT("滚筒空转 · 轮面需要贴住甲板"));
-            else if (Id==INDEX_NONE || !RollOneCell(RollerDirection(Face,Stock->Items()[Id].MountTurns)))
-                ShowFeedback(TEXT("滚筒空转 · 请在接触面上停稳"));
+            if (Id==INDEX_NONE) return false;
+            const FVector Dir=RollerDirection(Face,Stock->Items()[Id].MountTurns);
+            if (!(Outward.Z<-.99 ? RollOneCell(Dir) : WallRoll(Outward,Dir)))
+            {
+                ShowFeedback(TEXT("滚筒需要贴地或贴墙，箭头方向需留出空间"));
+                return false;
+            }
             break;
         }
     return true;
@@ -313,10 +327,36 @@ void APBBox::AlignRoller(int32 Id,int32 Turns)
     }
 }
 
+bool APBBox::WallRoll(FVector Contact,FVector Dir)
+{
+    if (FMath::Abs(Contact.Z)>.01 || !Room || !Room->Blocked(Pos+Contact)) return false;
+    const FVector Base=Center(Cell(Pos),Pos.Z);
+    if (!Pos.Equals(Base,.08) || !Room->ClearArc(Base,Base+Dir,0.)) return false;
+    Pos=Base;
+    BeforeRoll=Rotation;
+    RollNormal=-Contact;
+    RollAxis=FVector::CrossProduct(RollNormal,Dir);
+    AirPull=false;
+    // The wall supplies a short tangential impulse. Keep the vertical momentum
+    // left at release, including gravity during contact.
+    const double Duration=.32;
+    const double V=Dir.Z/Duration+(bGround ? 0. : Velocity.Z);
+    FVector End=Base+Dir;
+    End.Z=Base.Z+V*Duration-.5*Gravity*Duration*Duration;
+    if (Dir.Z>0.) End.Z+=.5*Gravity*Duration*Duration;
+    if (bGround && Dir.Z==0. && Room->At(Cell(End),FMath::RoundToInt(Base.Z))) End.Z=Base.Z;
+    if (Room->Blocked(End)) return false;
+    ExitVelocity=FVector(0,0,(End.Z-Base.Z)/Duration-.5*Gravity*Duration);
+    StartTraversal(EPBPhase::Roll,End,Duration);
+    return true;
+}
+
 bool APBBox::RollOneCell(FVector Dir)
 {
     if (!Settled() || !Under() || !FMath::IsNearlyZero(Dir.Z)) return false;
     BeforeRoll = Rotation;
+    if (!Room->ClearArc(Pos,Pos+Dir,.21)) return false;
+    RollNormal=FVector::UpVector;
     RollAxis = FVector::CrossProduct(FVector::UpVector,Dir);
     StartTraversal(EPBPhase::Roll,Pos+Dir,.32);
     return true;
@@ -355,14 +395,25 @@ bool APBBox::Pivot(FVector Outward)
 
 bool APBBox::PullToAnchor(FVector Outward)
 {
-    if (!Settled() || !FMath::IsNearlyZero(Outward.Z)) return false;
+    if ((bGround && !Settled()) || !FMath::IsNearlyZero(Outward.Z)) return false;
     const int32 Limit=FMath::CeilToInt(Room->BoardSpan/APBRoom::CellSize);
     for (int32 Distance=1;Distance<=Limit;++Distance)
     {
-        auto* Tile=Room->At(Cell(Pos+Outward*Distance));
+        const int32 H=FMath::FloorToInt(Pos.Z+.001);
+        const FVector Target=Center(Cell(Pos+Outward*Distance),H);
+        if (Room->Blocked(Target)) break;
+        auto* Tile=Room->At(Cell(Target),H);
         if (!Tile) continue;
         if (Distance==1 || Tile->Surface->Trait!=EPBDeckTrait::Anchor) break;
-        StartTraversal(EPBPhase::Vault,Center(Cell(Pos+Outward*Distance)),.32+.075*Distance);
+        const double Duration=.32+.075*Distance;
+        const double Rise=bGround ? .8 : Gravity*Duration*Duration/8.;
+        if (!Room->ClearArc(Pos,Target,Rise)) break;
+        if (!bGround)
+        {
+            Velocity=(Target-Pos)/Duration+FVector::UpVector*(Gravity*Duration*.5);
+            AirPull=true;
+        }
+        else StartTraversal(EPBPhase::Vault,Target,Duration);
         return true;
     }
     ShowFeedback(TEXT("磁引器需要隔空正对磁锚 U"));
@@ -371,8 +422,9 @@ bool APBBox::PullToAnchor(FVector Outward)
 
 bool APBBox::Vault(FVector Outward)
 {
-    if (!Settled() || Outward.Z != 0. || Room->At(Cell(Pos+Outward))) return false;
-    if (!Room->CanEnter(Room->At(Cell(Pos+Outward*2.)))) return false;
+    if (!Settled() || Outward.Z != 0. || Room->At(Cell(Pos+Outward),FMath::RoundToInt(Pos.Z))) return false;
+    if (!Room->CanEnter(Room->At(Cell(Pos+Outward*2.),FMath::RoundToInt(Pos.Z)))) return false;
+    if (!Room->ClearArc(Pos,Pos+Outward*2.,.8)) return false;
     StartTraversal(EPBPhase::Vault,Pos+Outward*2.,.46);
     return true;
 }
@@ -383,7 +435,7 @@ void APBBox::EnterTile(APBTile* Tile,FIntPoint From,FIntPoint To,bool FromRoll)
     if (!Room->CanEnter(Tile))
     {
         if (FromRoll) Rotation = BeforeRoll;
-        StartTraversal(EPBPhase::Return,Center(From),.29);
+        StartTraversal(EPBPhase::Return,Center(From,LastHeight),.29);
         ShowFeedback(TEXT("通路已锁 · 检查门色或熔断格"));
         return;
     }
@@ -392,7 +444,7 @@ void APBBox::EnterTile(APBTile* Tile,FIntPoint From,FIntPoint To,bool FromRoll)
     if (Surface->Trait==EPBDeckTrait::Brake && !Velocity.IsNearlyZero())
     {
         Room->EnterCircuit(Tile,FromRoll);
-        StartTraversal(EPBPhase::Return,Center(To),.16);
+        StartTraversal(EPBPhase::Return,Center(To,Pos.Z),.16);
         return;
     }
     if (Surface->PassageSpeed > 0.f)
@@ -405,18 +457,60 @@ void APBBox::EnterTile(APBTile* Tile,FIntPoint From,FIntPoint To,bool FromRoll)
         if (FromRoll || Speed < Surface->PassageSpeed)
         {
             if (FromRoll) Rotation = BeforeRoll;
-            StartTraversal(EPBPhase::Return,Center(From),.29);
+            StartTraversal(EPBPhase::Return,Center(From,LastHeight),.29);
             ShowFeedback(TEXT("被弹回了 · 保留余速再点火"));
             return;
         }
         Room->EnterCircuit(Tile,FromRoll);
         ExitVelocity = Forward*Surface->ReleaseSpeed;
-        StartTraversal(EPBPhase::Cross,Center(To)+Forward*.501,.30);
+        StartTraversal(EPBPhase::Cross,Center(To,Pos.Z)+Forward*.501,.30);
         return;
     }
     Room->EnterCircuit(Tile,FromRoll);
     if (Tile==Room->ExitTile && !Room->ExitUnlocked()) ShowFeedback(TEXT("电梯锁定 · 先在剩余星标上停稳"));
     Surface->OnEntered(this,Dir);
+}
+
+void APBBox::AirStep(double Dt)
+{
+    const FVector Before=Pos;
+    const FVector Old=Velocity;
+    if (!AirPull)
+    {
+        const FVector Side=Old.GetSafeNormal2D()*FMath::Max(0.,Old.Size2D()-4.5*Dt);
+        Velocity.X=Side.X;
+        Velocity.Y=Side.Y;
+    }
+    Velocity.Z-=Gravity*Dt;
+    const FVector Next=Pos+(Old+Velocity)*(.5*Dt);
+    for (int Axis=0;Axis<2;++Axis)
+    {
+        Pos[Axis]=Next[Axis];
+        if (Room->Blocked(Pos))
+        {
+            Pos[Axis]=FMath::RoundToDouble(Before[Axis]);
+            Velocity[Axis]=0.;
+            AirPull=false;
+        }
+    }
+    if (Next.Z>Before.Z && Room->Blocked(FVector(Pos.X,Pos.Y,Next.Z)))
+    {
+        Velocity.Z=0.;
+        AirPull=false;
+        return;
+    }
+    Pos.Z=Next.Z;
+    const int32 H=FMath::FloorToInt(Before.Z+.00001);
+    auto* Tile=Room->At(Cell(Pos),H);
+    if (!Tile || Pos.Z>H || Velocity.Z>0.) return;
+    Pos.Z=H;
+    if (AirPull) Velocity=FVector::ZeroVector;
+    AirPull=false;
+    Velocity.Z=0.;
+    bGround=true;
+    if (Cell(Pos)!=LastSupport || H!=LastHeight || Tile->Surface->PassageSpeed>0.f)
+        EnterTile(Tile,LastSupport,Cell(Pos),false);
+    else Tile->Surface->OnEntered(this,FVector::DownVector);
 }
 
 void APBBox::FreeStep(double Dt)
@@ -427,11 +521,18 @@ void APBBox::FreeStep(double Dt)
     if (bGround)
     {
         LastSupport = Previous;
+        LastHeight=Pos.Z;
         const FVector Old = Velocity;
         const double Speed = Velocity.Size2D();
         const double NewSpeed = FMath::Max(0.,Speed - Tile->Surface->Friction*Dt);
         Velocity = Old.GetSafeNormal2D()*NewSpeed;
         Pos += (Old+Velocity)*(.5*Dt);
+        if (Room->Blocked(Pos))
+        {
+            Pos=Center(Previous,LastHeight);
+            Velocity=FVector::ZeroVector;
+            return;
+        }
         if (Cell(Pos)!=Previous)
         {
             EnterTile(Under(),Previous,Cell(Pos),false);
@@ -439,29 +540,20 @@ void APBBox::FreeStep(double Dt)
         }
         if (NewSpeed == 0.)
         {
-            const FVector Target = Center(Cell(Pos));
+            const FVector Target = Center(Cell(Pos),FMath::RoundToDouble(Pos.Z));
             if (!Pos.Equals(Target,.006)) Pos = FMath::VInterpConstantTo(Pos,Target,Dt,3.);
             else Pos = Target;
         }
     }
     else
     {
-        const double OldHeight = Pos.Z;
-        Pos += Velocity*Dt;
-        Pos.Z -= .5*4.5*Dt*Dt;
-        Velocity.Z -= 4.5*Dt;
-        if (OldHeight >= 0. && Pos.Z <= 0. && Velocity.Z <= 0. && Under())
-        {
-            Pos.Z = Velocity.Z = 0.;
-            bGround = true;
-            if (Cell(Pos)!=LastSupport || Under()->Surface->PassageSpeed > 0.f) EnterTile(Under(),LastSupport,Cell(Pos),false);
-            else Under()->Surface->OnEntered(this,FVector::DownVector);
-        }
+        AirStep(Dt);
         if (Pos.Z < -3.5)
         {
             Room->ResetCircuit();
             LastSupport=APBRoom::Grid(Room->StartTile->GetActorLocation());
-            Pos=Center(LastSupport)+FVector(0,0,3.4);
+            AirPull=false;
+            Pos=Center(LastSupport,Room->StartHeight)+FVector(0,0,3.4);
             Velocity=FVector::ZeroVector;
             State=EPBPhase::DropIn;
             return;
@@ -475,7 +567,7 @@ void APBBox::BeginDeparture()
     State=EPBPhase::RideOut;
     Velocity=FVector::ZeroVector;
     FromPos=Pos;
-    ToPos=Center(APBRoom::Grid(Room->ExitTile->GetActorLocation()));
+    ToPos=Room->ExitTile->GetActorLocation()/Room->CellSize;
     Progress=0.;
     Stock->Orientation=Rotation;
     const FString Reward=Stock->CollectExit(*Room);
@@ -498,9 +590,9 @@ void APBBox::Step(double Dt)
     {
         Pos.Z += Velocity.Z*Dt - .5*4.5*Dt*Dt;
         Velocity.Z -= 4.5*Dt;
-        if (Pos.Z<=0.)
+        if (Pos.Z<=Room->StartHeight)
         {
-            Pos.Z=Velocity.Z=0.;
+            Pos.Z=Room->StartHeight; Velocity.Z=0.;
             bGround=true;
             State=EPBPhase::Free;
             Under()->Surface->OnEntered(this,FVector::DownVector);
@@ -517,7 +609,7 @@ void APBBox::Step(double Dt)
         Lift = Arrival ? -100.*(1.-Alpha) : 145.*Alpha;
         if (!Arrival) Pos=FMath::Lerp(FromPos,ToPos,FMath::SmoothStep(0.,.20,Progress*Interval));
         const FVector Base=Platform->GetActorLocation();
-        Platform->SetActorLocation(FVector(Base.X,Base.Y,Lift));
+        Platform->SetActorLocation(FVector(Base.X,Base.Y,Pos.Z*100.+Lift));
         if (Progress < 1.) return;
         State = Arrival ? EPBPhase::Free : EPBPhase::Complete;
         if (Arrival) Room->StartTile->ClearRewards();
@@ -533,7 +625,9 @@ void APBBox::Step(double Dt)
     {
         const double Angle = UE_HALF_PI * Alpha;
         Pos = FromPos + Dir*(.5*(1.-FMath::Cos(Angle)+FMath::Sin(Angle)));
-        Pos.Z += .5*(FMath::Sin(Angle)+FMath::Cos(Angle)-1.);
+        Pos += RollNormal*(.5*(FMath::Sin(Angle)+FMath::Cos(Angle)-1.));
+        if (RollNormal.Z==0. && !FMath::IsNearlyZero(Dir.Z))
+            Pos.Z=FMath::Lerp(FromPos.Z,ToPos.Z,Progress)+.5*Gravity*Interval*Interval*Progress*(1.-Progress);
         Rotation = FQuat(RollAxis,Angle)*BeforeRoll;
     }
     else if (State == EPBPhase::Pivot)
@@ -557,7 +651,12 @@ void APBBox::Step(double Dt)
     if (Finished == EPBPhase::Roll)
     {
         Rotation.Normalize();
-        EnterTile(Under(),Cell(FromPos),Cell(Pos),true);
+        if (RollNormal.Z==0.)
+        {
+            bGround=Under() && FMath::IsNearlyEqual(Pos.Z,FMath::RoundToDouble(Pos.Z),.001) && ExitVelocity.Z<=0.;
+            Velocity=bGround ? FVector::ZeroVector : ExitVelocity;
+        }
+        if (bGround) EnterTile(Under(),Cell(FromPos),Cell(Pos),true);
     }
     if (Finished == EPBPhase::Cross)
     {
@@ -711,6 +810,13 @@ void APBBox::ReadInput()
         if (PC->WasInputKeyJustPressed(EKeys::Q)) TurnCamera(1);
         if (PC->WasInputKeyJustPressed(EKeys::E)) TurnCamera(-1);
         if (PC->WasInputKeyJustPressed(EKeys::R)) Restart();
+        if (PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+            for (int32 F=0;F<6;++F)
+                if (FaceNormal(F).Z<-.99)
+                {
+                    const int32 Id=Stock->OnFace(F);
+                    if (Id!=INDEX_NONE && Stock->Items()[Id].Spec()->IsA<UPBThruster>()) Fire(Id);
+                }
         static const FKey Keys[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
         for (int32 I=0;I<6;++I) if (PC->WasInputKeyJustPressed(Keys[I])) Fire(I);
         static const FKey Directions[]={EKeys::W,EKeys::A,EKeys::S,EKeys::D};

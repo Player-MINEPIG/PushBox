@@ -152,12 +152,16 @@ def main():
            "| 层 | 两种模式共同考点 | 困难关的关键变化 |","|---|---|---|"]
     for r in rows:
         lines.append(f'| {r["n"]:02} {r["title"]} | {r["focus"]} | {r["extra"]} |')
-    for r,(base,extra,ns,hs),mistake in zip(rows,results,MISTAKES,strict=True):
+    for r,(base,extra,ns,hs),mistake in zip(rows[:len(results)],results,MISTAKES,strict=True):
         lines+=["",f'## {r["n"]:02}　{r["title"]}',"",mistake,"",
                 f"两图共同的必要操作包括 {describe(base)}。困难版还要求 {describe(extra)}。枚举状态数分别为 {ns}、{hs}。"]
         for mode,label in (("normal","普通"),("hard","困难")):
             _,steps=route(r[mode])
             lines+=["",f"### {label}操作推演",""]+[f"{i}. {s}。" for i,s in enumerate(steps,1)]
+    lines+=["","## 立体航道","",
+            "第 26 至 30 关使用独立配装。格点搜索只覆盖前 25 对，立体关用 UE 按 120 Hz 回放，检查落点高度和通关。"]
+    for r in rows[len(results):]:
+        lines+=["",f'### {r["n"]} {r["title"]}',"",r["focus"],"",r["extra"]]
     lines+=["","## 旧版逐关复核","",*previous(rows)]
     (DOCS/"配对战役考点复核.md").write_text("\n".join(lines)+"\n",encoding="utf8")
 

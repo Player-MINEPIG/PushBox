@@ -40,7 +40,7 @@ UPBRoller::UPBRoller()
 {
     Label = FText::FromString(TEXT("翻滚器"));
     Feature = TEXT("Rotation");
-    Description = FText::FromString(TEXT("停稳后，贴地的滚筒沿箭头方向翻滚一格。\n在改装界面用 Q/E 调整箭头方向。\n冰面也能起滚。前方悬空时，方块会翻出边缘并坠落。"));
+    Description = FText::FromString(TEXT("贴地或贴墙后，滚筒沿箭头翻滚。贴墙可向上或横向翻身，离墙后会下落。\n在改装界面用 Q/E 调整箭头方向。\n冰面也能起滚。前方悬空时，方块会翻出边缘并坠落。"));
     static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/Game/PushBox/Interface/T_Roller.T_Roller"));
     Sprite = Icon.Object;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cartridge(TEXT("/Game/PushBox/Orbital/Marked/SM_FlushRoller.SM_FlushRoller"));
