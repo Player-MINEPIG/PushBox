@@ -117,12 +117,14 @@ namespace
                 Advance(120);
                 Box->FireDirection(EPBScreenSide::Right);
                 const double ReadyBefore=Box->Inventory()->Items()[0].ReadyAt;
-                bool SawDropIn=false;
-                for (int32 I=0; I<480; ++I)
+                bool SawDropIn=false,PassedOldCutoff=false;
+                for (int32 I=0; I<900; ++I)
                 {
                     Advance(1);
+                    PassedOldCutoff |= Box->GetActorLocation().Z < -310.;
                     SawDropIn |= Box->Phase()==EPBPhase::DropIn && Box->GetActorLocation().Z>200 && Box->GetActorLocation().Size2D()<1;
                 }
+                Test.TestTrue(TEXT("Fall continues beyond the former fixed cutoff"),PassedOldCutoff);
                 Test.TestTrue(TEXT("Returns from overhead preserving fitted face and cooldown deadline"),
                     SawDropIn && At(0,0) && Box->FaceName(Box->Inventory()->Items()[0].Face)==TEXT("东") &&
                     ReadyBefore==Box->Inventory()->Items()[0].ReadyAt);
@@ -197,7 +199,7 @@ namespace
                 Advance(98);
                 Test.TestTrue(TEXT("The box tips into the void and falls"),
                     !Box->TileHere() && Box->GetActorLocation().Y>99. && Box->GetActorLocation().Z<0.);
-                Advance(310);
+                Advance(900);
                 Test.TestTrue(TEXT("Falling returns to the launch pad"),At(0,0));
                 Box->Restart();
                 Advance(125);
@@ -213,8 +215,8 @@ namespace
                 Test.TestTrue(TEXT("Roller's axis change is needed at the corner"),At(2,0) && !Box->CanRefit());
                 Box->Fire(1);
                 Advance(70);
-                Test.TestTrue(TEXT("Contact elevator rises immediately after rolling onto it"),
-                    Box->Phase()==EPBPhase::RideOut && Box->GetActorLocation().Z>45. && Box->Floor()->ExitTile->GetActorLocation().Z>0.);
+                Test.TestTrue(TEXT("Exit waits for a destination"),
+                    Box->Phase()==EPBPhase::Complete && Box->Floor()->ExitTile->GetActorLocation().Z==0.);
                 Advance(350);
             }
             if (Stage==1)
@@ -408,6 +410,15 @@ namespace
                 Test.TestTrue(TEXT("Next normal opens"),Box->Inventory()->CanPlay(Course,Stage+1,false));
                 Test.TestFalse(TEXT("Next hard stays locked"),Box->Inventory()->CanPlay(Course,Stage+1,true));
                 Test.TestFalse(TEXT("Cannot skip a normal floor"),Box->Inventory()->CanPlay(Course,Stage+2,false));
+            }
+            Test.TestTrue(TEXT("Completion waits for choice"),Box->Phase()==EPBPhase::Complete);
+            Test.TestEqual(TEXT("Paired hard destination"),Box->Destination(false),Stage);
+            if (Stage+1<Plans.Num())
+            {
+                Test.TestTrue(TEXT("Choose next normal"),Box->Depart(Box->Destination(true),false,true));
+                Advance(45);
+                Test.TestTrue(TEXT("Exit rises after choice"),Box->Phase()==EPBPhase::RideOut && Box->GetActorLocation().Z>45.);
+                Advance(75);
             }
             ++Stage;
             Deadline = FPlatformTime::Seconds()+35.;

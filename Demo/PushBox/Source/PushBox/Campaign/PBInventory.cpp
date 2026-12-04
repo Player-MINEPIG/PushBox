@@ -64,8 +64,9 @@ void UPBInventory::PrepareSelection()
     Orientation = EntryOrientation = FQuat::Identity;
 }
 
-void UPBInventory::RememberFloor(FName Id) const
+void UPBInventory::RememberFloor(FName Id)
 {
+    (bHard ? LastHard : LastNormal)=Id;
     if (FApp::IsUnattended()) return;
     GConfig->SetString(TEXT("PushBox.Campaign"),bHard ? TEXT("HardLastFloor") : TEXT("LastFloor"),*Id.ToString(),GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
@@ -73,7 +74,8 @@ void UPBInventory::RememberFloor(FName Id) const
 
 FName UPBInventory::RememberedFloor(bool Hard) const
 {
-    if (FApp::IsUnattended()) return NAME_None;
+    const FName Last=Hard ? LastHard : LastNormal;
+    if (!Last.IsNone() || FApp::IsUnattended()) return Last;
     FString Value;
     GConfig->GetString(TEXT("PushBox.Campaign"),Hard ? TEXT("HardLastFloor") : TEXT("LastFloor"),Value,GGameUserSettingsIni);
     return FName(*Value);

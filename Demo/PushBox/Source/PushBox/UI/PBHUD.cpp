@@ -296,8 +296,9 @@ void APBHUD::Flight(const APBBox& Box)
     Control(TEXT("Slot_Left"),EAction::Turn,-1);
     if (Overlay==EOverlay::None && Teaching(Box) && Box.Phase()==EPBPhase::Free)
         IntroFlight(Box);
-    if (!Box.Feedback().IsEmpty()) Label(Box.Feedback(),Width*.5,Height-134,1.,FLinearColor(1,.77,.43),true);
-    if (Box.Fade()>0) Rect(0,0,Width,Height,FLinearColor(0,0,0,Box.Fade()));
+    if (Box.Phase()==EPBPhase::RideOut) { Buttons.Reset(); return; }
+    if (Box.Phase()!=EPBPhase::Complete && !Box.Feedback().IsEmpty())
+        Label(Box.Feedback(),Width*.5,Height-134,1.,FLinearColor(1,.77,.43),true);
     if (Box.Phase()==EPBPhase::Complete)
     {
         Buttons.Reset();
@@ -308,10 +309,23 @@ void APBHUD::Flight(const APBBox& Box)
             Button(Width*.5-100,Height*.52,200,44,Boards()->FromEditor ? TEXT("返回编辑器") : TEXT("返回独立关卡"),EAction::LeaveBoard);
             return;
         }
-        Label(Room.Campaign->Floors.Last().FloorId==Room.FloorId ? TEXT("已抵达顶层") : TEXT("本层已通关"),Width*.5,Height*.42,2.3,Cyan,true);
-        Label(Room.bHard && Room.Campaign->Floors.Last().FloorId!=Room.FloorId ? FString(TEXT("通关下一层普通关，即可挑战对应困难关")) : Room.Title.ToString(),Width*.5,Height*.42+55,1,FLinearColor::White,true);
-        Button((Width-125)/2,Height*.42+98,125,32,TEXT("查看图鉴"),EAction::Archive);
-        Button((Width-125)/2,Height*.42+142,125,32,TEXT("楼层导航"),EAction::Floors);
+        const float X=Width*.5f,Y=Height*.5f;
+        Panel(X-262,Y-164,524,328,Cyan);
+        Label(TEXT("本层已通关"),X,Y-113,1.8,Cyan,true);
+        Label(Caption,X,Y-65,1.,FLinearColor::White,true);
+        Label(Box.Feedback(),X,Y-31,.85,Muted,true);
+        Button(X-230,Y+2,222,52,TEXT("返回标题"),EAction::Title);
+        Button(X+8,Y+2,222,52,TEXT("打开关卡选择"),EAction::Floors);
+        Button(X-230,Y+70,222,52,Room.bHard ? TEXT("前往最后的普通关") : TEXT("前往困难关"),EAction::Depart,0);
+        if (Room.HasNextFloor())
+            Button(X+8,Y+70,222,52,TEXT("前往下一关"),EAction::Depart,1,true);
+        else
+        {
+            const FLinearColor Gray(.39,.41,.44);
+            Panel(X+8,Y+70,222,52,Gray);
+            Label(Room.Campaign->Floors.IsValidIndex(Box.Destination(true)) ?
+                TEXT("下一关未解锁") : TEXT("已是最后一关"),X+119,Y+96,.9,Gray,true);
+        }
     }
 }
 
@@ -631,10 +645,18 @@ bool APBHUD::Click(FVector2D Pixel,APBBox& Box)
             if (Overlay==EOverlay::Floors) bBrowseHard=!bBrowseHard;
             else OpenDirectory(Box,true);
             break;
+        case EAction::Depart:
+            Box.Depart(Box.Destination(B.Value!=0),B.Value ? Box.Floor()->bHard : !Box.Floor()->bHard,B.Value!=0);
+            break;
         case EAction::Travel:
         {
             auto* Inventory=GetGameInstance()->GetSubsystem<UPBInventory>();
             if (!DirectoryCampaign || !Inventory->CanPlay(*DirectoryCampaign,B.Value,bBrowseHard)) break;
+            if (Box.Phase()==EPBPhase::Complete && !Box.Floor()->bIndependent)
+            {
+                if (Box.Depart(B.Value,bBrowseHard,false)) Overlay=EOverlay::None;
+                break;
+            }
             Inventory->PrepareSelection();
             UPBBoards::Travel(this,DirectoryCampaign,B.Value,bBrowseHard);
             break;

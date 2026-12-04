@@ -66,6 +66,8 @@ APBBox::APBBox()
     Camera->SetAbsolute(true,true,true);
     Camera->FieldOfView = 40.f;
     Camera->bConstrainAspectRatio = false;
+    Camera->bOverrideAspectRatioAxisConstraint=true;
+    Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainYFOV);
 }
 
 void APBBox::BeginPlay()
@@ -113,6 +115,14 @@ void APBBox::BeginPlay()
     }
     if (!Room->IndexTiles()) return;
     Stock = Local ? NewObject<UPBInventory>(GetGameInstance()) : GetGameInstance()->GetSubsystem<UPBInventory>();
+    EnterFloor();
+    SyncVisuals(0.f);
+}
+
+void APBBox::EnterFloor()
+{
+    const bool Local=Room->bIndependent;
+    LastFeedback.Reset();
     Stock->Arrive(*Room);
     const auto& Chapter=*Room->Campaign->Floors.FindByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;});
     if (!Local) Room->StartTile->ShowRewards(Chapter.ArrivalGrants);
@@ -120,7 +130,6 @@ void APBBox::BeginPlay()
     if (!Local) Stock->RememberFloor(Room->FloorId);
     bReady = true;
     BeginArrival();
-    SyncVisuals(0.f);
 }
 
 void APBBox::BeginArrival()
@@ -134,8 +143,7 @@ void APBBox::BeginArrival()
     State = EPBPhase::RideIn;
     Progress = 0.;
     Interval = .8;
-    Lift = -100.;
-    Room->StartTile->SetActorLocation(FVector(Pos.X*100., Pos.Y*100., Lift));
+    bFellOffScreen=false;
     DressFaces();
 }
 
@@ -197,12 +205,16 @@ void APBBox::Tick(float Dt)
     {
         const FVector Before = Pos;
         Step(FixedStep);
-        if (State==EPBPhase::Free && bGround && Under()==Room->ExitTile && Room->ExitUnlocked()) BeginDeparture();
+        if (State==EPBPhase::Free && bGround && Under()==Room->ExitTile && Room->ExitUnlocked()) FinishFloor();
         if (State != EPBPhase::RideIn && (Pos-Before).SizeSquared()<1.)
             Jelly.Advance((Pos-Before)*(APBRoom::CellSize/FixedStep), bGround && Pos.Equals(Before,.000001), FixedStep);
         Remainder -= FixedStep;
     }
+    if (State==EPBPhase::RideOut && bLeftScreen) ChangeFloor();
     SyncVisuals(Dt);
+    // Defer both teleports until a frame has actually shown the empty edge.
+    if (State==EPBPhase::RideOut && Progress>=1.) bLeftScreen=true;
+    bFellOffScreen=State==EPBPhase::Free && !bGround && Pos.Z<0. && Velocity.Z<0. && BelowScreen();
 }
 
 APBTile* APBBox::Under() const { return Room ? Room->At(Cell(Pos)) : nullptr; }
@@ -337,11 +349,11 @@ bool APBBox::Pivot(FVector Outward)
     }
     if (!Room->EngageSocket(Under()))
     {
-        ShowFeedback(Under()->bTurnSocket ? TEXT("转座本次已用 · 离开再进入") : TEXT("回转盘需要 @ 转座"));
+        ShowFeedback(Under()->bTurnSocket ? TEXT("转座本次已用 · 离开再进入") : TEXT("回转盘需要螺旋转座"));
         return true;
     }
     BeforeRoll = Rotation;
-    RollAxis=Under()->Surface->Trait==EPBDeckTrait::Reverse ? Outward : -Outward;
+    RollAxis=-Outward*Under()->Surface->TurnSign();
     for (int32 Face=0;Face<6;++Face)
         if (FVector::DotProduct(FaceNormal(Face),Outward)>.99)
         {
@@ -457,7 +469,7 @@ void APBBox::FreeStep(double Dt)
             if (Cell(Pos)!=LastSupport || Under()->Surface->PassageSpeed > 0.f) EnterTile(Under(),LastSupport,Cell(Pos),false);
             else Under()->Surface->OnEntered(this,FVector::DownVector);
         }
-        if (Pos.Z < -3.5)
+        if (bFellOffScreen)
         {
             Room->ResetCircuit();
             LastSupport=APBRoom::Grid(Room->StartTile->GetActorLocation());
@@ -470,23 +482,77 @@ void APBBox::FreeStep(double Dt)
     if (Settled()) Room->DockCircuit(Under());
 }
 
-void APBBox::BeginDeparture()
+void APBBox::FinishFloor()
 {
-    State=EPBPhase::RideOut;
+    State=EPBPhase::Complete;
     Velocity=FVector::ZeroVector;
-    FromPos=Pos;
-    ToPos=Center(APBRoom::Grid(Room->ExitTile->GetActorLocation()));
-    Progress=0.;
+    Pos=Center(APBRoom::Grid(Room->ExitTile->GetActorLocation()));
     Stock->Orientation=Rotation;
     const FString Reward=Stock->CollectExit(*Room);
     Room->ExitTile->ClearRewards();
-    UPBAudio::Cue(this,Reward.IsEmpty() ? TEXT("Lift") : TEXT("Salvage"));
-    Interval=Reward.IsEmpty() ? 1.05 : 2.8;
-    if (!Reward.IsEmpty())
+    LastFeedback=Reward.IsEmpty() ? FString() : TEXT("已回收 ")+Reward;
+    MessageUntil=TNumericLimits<double>::Max();
+    UPBAudio::Cue(this,Reward.IsEmpty() ? TEXT("Select") : TEXT("Salvage"));
+}
+
+int32 APBBox::Destination(bool Next) const
+{
+    const auto& Floors=Room->Campaign->Floors;
+    const FName Id=!Next && Room->bHard ? Stock->RememberedFloor(false) : Room->FloorId;
+    int32 Index=Floors.IndexOfByPredicate([Id](const FPBChapter& F){return F.FloorId==Id;});
+    if (Next) return Index==INDEX_NONE ? INDEX_NONE : Index+1;
+    if (Room->bHard && !Stock->CanPlay(*Room->Campaign,Index,false))
     {
-        ShowFeedback(TEXT("已回收 ")+Reward+TEXT(" · 下一层在起点装配"));
-        MessageUntil=Time+Interval;
+        Index=0;
+        while (Stock->CanPlay(*Room->Campaign,Index+1,false)) ++Index;
     }
+    return Index;
+}
+
+bool APBBox::Depart(int32 Index,bool Hard,bool KeepEquipment)
+{
+    if (State!=EPBPhase::Complete || Room->bIndependent || !Stock->CanPlay(*Room->Campaign,Index,Hard)) return false;
+    DestinationIndex=Index;
+    bDestinationHard=Hard;
+    bKeepEquipment=KeepEquipment;
+    const FString Path=UPBBoards::Official(Room->Campaign->Floors[Index].FloorId,Hard);
+    Incoming=Async(EAsyncExecution::ThreadPool,[Path]()
+    {
+        FPBBoard Board;
+        if (!Board.Read(Path)) return FPBBoard{};
+        return Board;
+    });
+    State=EPBPhase::RideOut;
+    Progress=0.;
+    Interval=.95;
+    bLeftScreen=false;
+    UPBAudio::Cue(this,TEXT("Lift"));
+    return true;
+}
+
+void APBBox::ChangeFloor()
+{
+    if (!Incoming.IsReady()) return;
+    auto* Boards=GetGameInstance()->GetSubsystem<UPBBoards>();
+    if (!Boards->Install(*Room,Incoming.Get(),false))
+    {
+        Room->ExitTile->SetActorLocation(Pos*100.);
+        LastFeedback=TEXT("无法读取目标关卡，请重新选择");
+        State=EPBPhase::Complete;
+        return;
+    }
+    Room->FloorId=Room->Campaign->Floors[DestinationIndex].FloorId;
+    Room->bHard=bDestinationHard;
+    if (!Room->IndexTiles())
+    {
+        bReady=false;
+        UGameplayStatics::OpenLevel(this,TEXT("/Game/PushBox/Maps/Title"));
+        return;
+    }
+    if (!bKeepEquipment) Stock->PrepareSelection();
+    Yaw=TargetYaw=-43.;
+    FMemory::Memzero(DrumSpeed);
+    EnterFloor();
 }
 
 void APBBox::Step(double Dt)
@@ -513,18 +579,11 @@ void APBBox::Step(double Dt)
     if (State == EPBPhase::RideIn || State == EPBPhase::RideOut)
     {
         const bool Arrival = State == EPBPhase::RideIn;
-        APBTile* Platform = Arrival ? Room->StartTile : Room->ExitTile;
-        Lift = Arrival ? -100.*(1.-Alpha) : 145.*Alpha;
-        if (!Arrival) Pos=FMath::Lerp(FromPos,ToPos,FMath::SmoothStep(0.,.20,Progress*Interval));
-        const FVector Base=Platform->GetActorLocation();
-        Platform->SetActorLocation(FVector(Base.X,Base.Y,Lift));
-        if (Progress < 1.) return;
-        State = Arrival ? EPBPhase::Free : EPBPhase::Complete;
-        if (Arrival) Room->StartTile->ClearRewards();
-        if (!Arrival && Room->HasNextFloor())
+        if (Progress>=1. && Arrival)
         {
-            const int32 Next=Room->Campaign->Floors.IndexOfByPredicate([this](const FPBChapter& F){return F.FloorId==Room->FloorId;})+1;
-            UPBBoards::Travel(this,Room->Campaign,Next,Room->bHard);
+            State=EPBPhase::Free;
+            Room->StartTile->SetActorLocation(Pos*100.);
+            Room->StartTile->ClearRewards();
         }
         return;
     }
@@ -617,7 +676,27 @@ const TCHAR* APBBox::DirectionName(int32 Axis)
 
 void APBBox::SyncVisuals(float Dt)
 {
-    const FVector World(Pos.X*100.,Pos.Y*100.,Pos.Z*100.+45.+Lift);
+    Yaw = FMath::FInterpTo(Yaw,TargetYaw,Dt,10.);
+    int32 Width=1280,Height=720;
+    if (auto* PC=Cast<APlayerController>(Controller)) PC->GetViewportSize(Width,Height);
+    const double Aspect = Height>0 && Width>0 ? double(Width)/Height : 1.78;
+    const double Distance = FMath::Max(690.,Room->BoardSpan*FMath::Max(2.05,Aspect*1.12));
+    const FRotator View(-40.,Yaw,0.);
+    const FVector Target = Room->BoardCenter+FVector(0,0,24);
+    Camera->SetWorldLocationAndRotation(Target-View.Vector()*Distance,View);
+
+    FVector Base=Pos*100.;
+    if (State==EPBPhase::RideIn || State==EPBPhase::RideOut)
+    {
+        const bool Arrival=State==EPBPhase::RideIn;
+        const FVector EdgeNormal=ScreenEdgeNormal(Arrival);
+        // Include the platform, mounted parts and floating rewards beyond the edge.
+        const double Travel=(145.-FVector::DotProduct(Base-Camera->GetComponentLocation(),EdgeNormal))/EdgeNormal.Z;
+        const double Alpha=FMath::SmoothStep(0.,1.,Progress);
+        Base.Z+=Travel*(Arrival ? 1.-Alpha : Alpha);
+        (Arrival ? Room->StartTile : Room->ExitTile)->SetActorLocation(Base);
+    }
+    const FVector World=Base+FVector(0,0,45.);
     SetActorLocation(World);
     Shell->SetRelativeRotation(Rotation);
     const FVector4 Bend(Jelly.Crown,World.Z);
@@ -634,21 +713,24 @@ void APBBox::SyncVisuals(float Dt)
         Drums[I]->AddLocalRotation(FQuat(FVector::ForwardVector,FMath::DegreesToRadians(Degrees)));
         DrumSpeed[I]=FMath::Max(0.f,DrumSpeed[I]-Dt*Deceleration);
     }
-    Yaw = FMath::FInterpTo(Yaw,TargetYaw,Dt,10.);
-    int32 Width=1280,Height=720;
-    if (auto* PC=Cast<APlayerController>(Controller)) PC->GetViewportSize(Width,Height);
-    const double Aspect = Height>0 && Width>0 ? double(Width)/Height : 1.78;
-    const double Distance = FMath::Max(690.,Room->BoardSpan*FMath::Max(2.05,Aspect*1.12));
-    const FRotator View(-40.,Yaw,0.);
-    const FVector Target = Room->BoardCenter+FVector(0,0,24);
-    Camera->SetWorldLocationAndRotation(Target-View.Vector()*Distance,View);
 }
 
-float APBBox::Fade() const
+FVector APBBox::ScreenEdgeNormal(bool Bottom) const
 {
-    if (State==EPBPhase::RideIn) return FMath::Clamp(1.-Progress*2.,0.,1.);
-    if (State==EPBPhase::RideOut) return FMath::Clamp(Progress*3.-2.,0.,1.);
-    return 0.f;
+    // MaintainYFOV derives the vertical field from the camera's reference aspect.
+    const double Slope=FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView*.5))/Camera->AspectRatio;
+    return (Camera->GetUpVector()*(Bottom ? -1. : 1.)-Camera->GetForwardVector()*Slope).GetSafeNormal();
+}
+
+bool APBBox::BelowScreen() const
+{
+    FBox Bounds=Body->Bounds.GetBox();
+    for (const auto& Socket:Sockets) Bounds+=Socket->Bounds.GetBox();
+    for (const auto& Drum:Drums)
+        if (Drum->GetStaticMesh()) Bounds+=Drum->Bounds.GetBox();
+    const FVector NormalOut=ScreenEdgeNormal(true);
+    const double Depth=FVector::DotProduct(Bounds.GetCenter()-Camera->GetComponentLocation(),NormalOut);
+    return Depth>FVector::DotProduct(Bounds.GetExtent(),NormalOut.GetAbs());
 }
 
 FString APBBox::FaceName(int32 LocalFace) const
@@ -702,10 +784,11 @@ void APBBox::ReadInput()
         HUD->ReadRefitInput(*PC,*this);
         return;
     }
-    if (HUD && (!bTitle || HUD->BlocksGameplay()) &&
+    if (!bTitle && State==EPBPhase::RideOut) { bMouseHeld=false; return; }
+    if (HUD && ((!bTitle && State!=EPBPhase::Complete) || HUD->BlocksGameplay()) &&
         (PC->WasInputKeyJustPressed(EKeys::Tab) || PC->WasInputKeyJustPressed(EKeys::Escape))) HUD->Back();
     if (HUD && HUD->PaintInput(*PC)) { bMouseHeld=false; return; }
-    const bool bModal=bTitle || (HUD && HUD->BlocksGameplay());
+    const bool bModal=bTitle || State==EPBPhase::Complete || (HUD && HUD->BlocksGameplay());
     if (!bModal)
     {
         if (PC->WasInputKeyJustPressed(EKeys::Q)) TurnCamera(1);

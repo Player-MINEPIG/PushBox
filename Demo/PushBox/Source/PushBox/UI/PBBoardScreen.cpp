@@ -316,7 +316,7 @@ void APBHUD::BoardScreen()
             Rect(40,Y+13,10,10,Surface->Color);
         }
         Label(TEXT("地块附加项"),26,527,1.12,Aqua,false,true);
-        Btn(24,550,194,TEXT("转座   @"),Socket,Brush==SocketTool);
+        Btn(24,550,194,TEXT("螺旋转座"),Socket,Brush==SocketTool);
         Btn(24,592,194,TEXT("滚压触点   R"),Roll,Brush==RollTool);
         Btn(24,650,194,TEXT("擦除"),Erase,Brush==Rubber);
         Label(TEXT("初始组件"),R,99,1.2,Aqua,false,true);
@@ -361,7 +361,8 @@ void APBHUD::BoardScreen()
                 FString Name=C->Start ? TEXT("起") : C->Exit ? TEXT("终") : Surface ? Surface->Label.ToString().Left(2) : TEXT("?");
                 if (C->Surface==Deck) Name.Reset();
                 const bool RollSwitch=C->Roll && Surface && Surface->Circuit==EPBCircuit::Switch;
-                const FString Marks=FString(C->Socket ? TEXT("@") : TEXT(""))+(RollSwitch ? TEXT("R+") : C->Roll ? TEXT("R") : TEXT(""));
+                const bool Turn=Surface && (C->Socket || Surface->Trait==EPBDeckTrait::Reverse);
+                const FString Marks=FString(Turn ? (Surface->TurnSign()>0 ? TEXT("顺") : TEXT("逆")) : TEXT(""))+(RollSwitch ? TEXT("R+") : C->Roll ? TEXT("R") : TEXT(""));
                 const auto Ink=Tint.GetLuminance()>.36 ? FLinearColor::Black : FLinearColor::White;
                 Label(Name,X,Y-(Marks.IsEmpty()?0:Z*.15),FMath::Min(1.f,Z/42.f),Ink,true);
                 Label(Marks,X,Y+Z*.22,FMath::Min(.9f,Z/45.f),Ink,true);

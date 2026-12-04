@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "Campaign/PBInventory.h"
 #include "Player/PBJellyMotion.h"
+#include "Boards/PBBoards.h"
 #include "PBBox.generated.h"
 
 class UCameraComponent;
@@ -55,7 +56,8 @@ public:
     const APBRoom* Floor() const { return Room; }
     const UPBInventory* Inventory() const { return Stock; }
     const FString& Feedback() const { return LastFeedback; }
-    float Fade() const;
+    int32 Destination(bool Next) const;
+    bool Depart(int32 Index,bool Hard,bool KeepEquipment);
 private:
     static int32 LocalFaceHit(FVector O,FVector D,double* HitDistance=nullptr);
     void Step(double Dt);
@@ -63,7 +65,15 @@ private:
     void EnterTile(APBTile* Tile, FIntPoint From, FIntPoint To, bool FromRoll);
     void StartTraversal(EPBPhase Mode,FVector Target,double Duration);
     void BeginArrival();
-    void BeginDeparture();
+    void FinishFloor();
+    void EnterFloor();
+    void ChangeFloor();
+    TFuture<FPBBoard> Incoming;
+    int32 DestinationIndex=INDEX_NONE;
+    bool bDestinationHard=false, bKeepEquipment=false, bLeftScreen=false;
+    FVector ScreenEdgeNormal(bool Bottom) const;
+    bool BelowScreen() const;
+    bool bFellOffScreen=false;
     void SyncVisuals(float Dt);
 
     void ReadInput();
@@ -87,7 +97,7 @@ private:
     FQuat PlateAtContact=FQuat::Identity;
     int32 PivotFace=INDEX_NONE;
     FVector RollAxis = FVector::ZeroVector;
-    double Time = 0., Remainder = 0., Progress = 0., Interval = 1., Lift = 0.;
+    double Time = 0., Remainder = 0., Progress = 0., Interval = 1.;
     double Yaw = -43., TargetYaw = -43., MessageUntil = 0.;
     FPBJellyMotion Jelly;
     FVector2D MouseDown = FVector2D::ZeroVector;
