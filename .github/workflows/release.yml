@@ -49,5 +49,5 @@ jobs:
           set "ZIP=%OUT%\PushBox-%TAG%-Win64.zip"
           tar.exe -a -cf "%ZIP%" -C "%GAME%" . || exit /b 1
           set "PATH=%PATH%;%LOCALAPPDATA%\Programs\GitHub CLI\bin"
-          gh release create "%TAG%" "%ZIP%" --repo "%GITHUB_REPOSITORY%" --target "%COMMIT%" --title "PushBox %TAG%" --notes "Windows x64 - Extract the entire ZIP and run PushBox.exe."
+          gh release create "%TAG%" "%ZIP%" --repo "%GITHUB_REPOSITORY%" --target "%COMMIT%" --title "Six Faces %TAG%" --notes-file "%GITHUB_WORKSPACE%\Docs\ReleaseNotes.md"
           exit /b %ERRORLEVEL%

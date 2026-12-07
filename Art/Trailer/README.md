@@ -1,5 +1,7 @@
 # 《六面机巧》阶段宣传片
 
+[English](README.en.md)
+
 [播放中英双语成片](SixFaces.mp4)（33 秒，1080p，30 fps，无旁白）。
 
 前 12 秒使用项目的 Refit、JellyStop 录屏和标注为玩法示意的信标动画。随后依次展示 5 种组件、18 种地块、60 个关卡布局。地块按 Content/PushBox/Surfaces 的独立资产计数，含起终点及三个编号地块，转座和滚压触点不另计。战役按 Design/Boards 的普通和困难布局分别计数，各 30 个。片尾许可措辞依据仓库 LICENSE。
