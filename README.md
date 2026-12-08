@@ -1,5 +1,7 @@
 # 六面机巧
 
+[English](README.en.md)
+
 《六面机巧》是一款以组件和地块为核心机制的科幻风推箱子游戏，玩家给箱子的六个面安装不同组件，利用不同地块的效果跨越阻碍，抵达终点。
 
 ## 文档导航
@@ -18,6 +20,8 @@
 从 [GitHub Releases](https://github.com/Player-MINEPIG/PushBox/releases/latest) 下载 Windows ZIP，完整解压后运行 `PushBox.exe`。
 
 发布前在 UE 的 Project Settings → Description → Project Version 填写新的三段版本号（例如 `0.1.0`），随代码提交到 `dev`。负责人将 PR 合入 `main` 后，Actions 使用本机 Windows 运行器和 GitHub CLI 打包 Win64 Shipping，按合并提交创建对应标签（例如 `v0.1.0`）和 Release。直接推送、创建标签或关闭未合并的 PR 都不会发布。已有版本不会被覆盖。
+
+自动发布使用[双语下载说明](Docs/ReleaseNotes.md)。发布负责人可在 GitHub Release 中补充该版本的中英文改动说明。
 
 复验时核对 Release 标签与合并提交，下载并解压 ZIP，检查标题页、进入战役和重启后的进度。若发布失败，先查看 Actions 日志与 Releases 草稿，确认没有重复版本后再重跑。
 
@@ -40,4 +44,4 @@
 
 Copyright © 2026 Zhu Bohan. All Rights Reserved.
 
-欢迎个人学习、研究和本地修改，也欢迎制作实况、攻略和评测并获得平台收益。未经作者授权，禁止再发行、上架或商用本项目及其修改版本。完整条款见 [LICENSE](LICENSE)。
+欢迎个人学习、研究和本地修改，也欢迎制作实况、攻略和评测并获得平台收益。未经作者授权，禁止再发行、上架或商用本项目及其修改版本。完整条款见 [LICENSE](LICENSE) 和[英文译本](LICENSE.en.md)。
