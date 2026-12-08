@@ -4,8 +4,6 @@
 
 Six Faces is a sci-fi Sokoban-inspired puzzle game. Fit different modules to the six faces of a cube and use the properties of each tile to get past obstacles and reach the exit.
 
-[Watch the bilingual trailer](Art/Trailer/SixFaces.mp4) · 33 seconds
-
 ## Documentation
 
 | Topic | Document |
@@ -16,7 +14,6 @@ Six Faces is a sci-fi Sokoban-inspired puzzle game. Fit different modules to the
 | Level-by-level design checks and sample solutions (spoilers) | [Paired Campaign Review](Docs/PairedCampaignReview.en.md) |
 | Edit the title screen, buttons, maps, and guides | [Editing the UI in UMG](Docs/UMGEditing.en.md) |
 | Set up the project, build, test, and contribute | [Repository Guidelines](AGENTS.en.md) |
-| Find trailer source material, render it, and check the output | [Development Trailer](Art/Trailer/README.en.md) |
 
 ## Windows Demo
 
